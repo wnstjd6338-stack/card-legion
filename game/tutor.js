@@ -3,12 +3,12 @@ import * as R from './rules.js';
 import * as ui from './ui.js';
 import { FORGE, FUSIONS, JOBS, RULES } from './data.js';
 import { SIDE, W as Wheel } from './roulette.js';
-import { spots, drag } from './screens.js';
+import { spots, drag, READY } from './screens.js';
 
 const { C, text, button, panel, rect, ctx } = ui;
 const BOX = [SIDE + 8, 234, 432, 56], PRIZE = 'master', units = (run) => [...run.board, ...run.bench].filter((u) => u.t === 'unit'), small = (run) => units(run).filter((u) => u.g < 2);
 const give = (run, g = 0) => run.bench.push(R.makeItem(run, { t: 'unit', id: small(run)[0]?.id ?? 'archer', g }));
-const six = (run) => units(run).some((u) => u.g === 5), feet = (run, u) => (run.board.includes(u) ? [u.x, u.y - 18] : ((p) => [p[0], p[1] - 18])(spots(run)(u)));
+const six = (run) => units(run).some((u) => u.g === 5), feet = (run, u) => (run.board.includes(u) ? [u.x, u.y - 11] : ((p) => [p[0], p[1] - 11])(spots(run)(u)));
 
 /**
  * 한 단계: say = 고양이의 말 두 줄, lend = 모자란 것을 채워 준다(여러 번 불러도 된다), done = 해냈는가, at = 가리킬 곳 [x, y, w, h],
@@ -20,7 +20,7 @@ const STEPS = [
   { say: () => ['같은 유닛을 하나 더 줄게. 둘을 겹쳐 봐!', '직업과 등급이 같으면 합쳐져서 별이 하나 늘어나.'], lend: (r) => { if (!units(r).some((u) => u.g > 0)) while (small(r).length < 2) give(r); }, done: (r) => units(r).some((u) => u.g > 0), path: (r) => { const a = r.bench.find((u) => u.t === 'unit') ?? r.board[1], b = r.board.find((u) => u !== a) ?? r.bench.find((u) => u !== a); return a && b ? [feet(r, a), feet(r, b)] : null; } },
   { say: () => ['이번엔 금화로 공격력을 올려 보자. 위의 [강화]를 눌러!', '별 개수마다 따로 오르고, 그 등급의 모두가 강해져.'], lend: (r) => { if (!R.forgeLevel(r, 0)) r.gold = Math.max(r.gold, FORGE[0].cost); }, done: (r) => R.forgeLevel(r, 0) > 0, at: (r, G) => (G.forge ? [62, ui.touch ? 241 : 246, 140, ui.touch ? 32 : 26] : ui.touch ? [256, 35, 56, 28] : [356, 27, 44, 18]) },
   { say: () => ['몬스터는 길을 따라 빙빙 돌아.', `못 잡아서 ${RULES.crowd}마리가 쌓이면 목숨을 하나 잃으니 조심해!`], next: '알겠어', at: () => [506, ui.touch ? 67 : 48, 128, 22] },
-  { say: () => ['마지막! 4성 둘을 합친 5성은 직업을 얻어. 셋을 빌려줄게.', `정해진 셋이 모이면 6성이 돼. 왼쪽 위의 알림을 눌러 봐!`], lend: (r) => { if (!six(r)) FUSIONS[PRIZE].parts.forEach((job, i) => { if (units(r).some((u) => u.job === job)) return; const u = Object.assign(R.makeItem(r, { t: 'unit', id: JOBS[job].base, g: 4 }), { job }); [u.x, u.y] = R.inZone(346 + i * 70, 170); r.board.push(u); }); }, done: six, at: (r, G) => (G.book ? [21, ui.touch ? 291 : 296, 94, ui.touch ? 31 : 24] : [SIDE + 4, ui.touch ? 90 : 71, 118, 38]) },
+  { say: () => ['마지막! 4성 둘을 합친 5성은 직업을 얻어. 셋을 빌려줄게.', `정해진 셋이 모이면 6성이 돼. 오른쪽 위의 알림을 눌러 봐!`], lend: (r) => { if (!six(r)) FUSIONS[PRIZE].parts.forEach((job, i) => { if (units(r).some((u) => u.job === job)) return; const u = Object.assign(R.makeItem(r, { t: 'unit', id: JOBS[job].base, g: 4 }), { job }); [u.x, u.y] = R.inZone(346 + i * 70, 170); r.board.push(u); }); }, done: six, at: (r, G) => (G.book ? [21, ui.touch ? 291 : 296, 94, ui.touch ? 31 : 24] : [READY[0], ui.touch ? 92 : 73, READY[1], READY[2]]) },
   { say: (r, T) => [`6성 ${JOBS[PRIZE].name} 탄생! 6성은 모두 ${Object.keys(FUSIONS).length}가지고 [조합표]에 있어.`, T.again ? '다 기억나지? 언제든 또 물어봐!' : '이제 진짜로 시작하자. 먼저 유물부터 하나 뽑아!'], next: '도전 시작', at: () => null },
 ];
 /** 첫 돌리기에서 1성 궁수가 나오는 연습판 */

@@ -1,5 +1,5 @@
 // 한 판의 상태와 규칙: 웨이브, 돌림판, 대기장소, 배치, 합성, 상점, 유물. 화면과 무관하고, run은 그대로 JSON으로 저장된다.
-import { UNITS, JOBS, FUSIONS, jobsOf, CLASSES, BUFFS, DEBUFFS, DEBUFF_IDS, RELICS, FORGE, FORGE_MAX, ENEMIES, CHAPTERS, ROWS, CYCLE, TOTAL, RULES, GRADES, starsOf, GRADE_MUL, GRADE_ODDS, fieldCap, enemyMul, TUNE } from './data.js';
+import { UNITS, JOBS, FUSIONS, jobsOf, CLASSES, GEAR, DEBUFFS, DEBUFF_IDS, RELICS, FORGE, FORGE_MAX, ENEMIES, CHAPTERS, ROWS, CYCLE, TOTAL, RULES, GRADES, starsOf, GRADE_MUL, GRADE_ODDS, fieldCap, enemyMul, TUNE } from './data.js';
 
 /** 몬스터가 도는 길: (x, y)가 가운데인 타원. half = 길 너비의 절반. ZONE = 그 안쪽, 아군을 세우는 곳 */
 export const RING = { x: 416, y: 186, rx: 188, ry: 84, half: 15 };
@@ -11,8 +11,8 @@ export function rngFrom(seed) { let a = seed >>> 0; return () => mix((a = (a + 0
 const rnd = (run) => mix((run.s = (run.s + 0x6d2b79f5) >>> 0));
 
 export function createRun(seed, traits = {}) {
-  const run = { v: 10, pin: 0.5, seed: seed >>> 0, s: seed >>> 0, traits: { ...traits }, ch: 0, row: -1, phase: 'relic', next: null, won: null, tries: 0, hearts: 0, gold: RULES.startGold + (traits.luck ?? 0) * 20, kills: 0, souls: 0, uid: 1,
-    wheel: CLASSES.map((id) => ({ t: 'unit', id, g: 0, n: 1 })), spins: 0, broken: false, bench: [], board: [], relics: [], shop: null, shopped: false };
+  const run = { v: 11, pin: 0.5, seed: seed >>> 0, s: seed >>> 0, traits: { ...traits }, ch: 0, row: -1, phase: 'relic', next: null, won: null, tries: 0, hearts: 0, gold: RULES.startGold + (traits.luck ?? 0) * 20, kills: 0, souls: 0, uid: 1,
+    wheel: CLASSES.map((id) => ({ t: 'unit', id, g: 0, n: 1 })), spins: 0, broken: false, bench: [], board: [], gear: [], relics: [], shop: null, shopped: false };
   run.hearts = maxHearts(run);
   return run;
 }
@@ -25,9 +25,9 @@ export const typeAt = (row) => CYCLE[row % CYCLE.length], typeOf = (run) => (run
 export const capOf = (run) => fieldCap(roundOf(run)) + (has(run, 'crown') ? 3 : 0);
 
 // ---- 돌림판 --------------------------------------------------------------------------------------------------------
-export const infoOf = (c) => (c.t === 'unit' ? UNITS[c.id] : c.t === 'buff' ? BUFFS[c.id] : DEBUFFS[c.id]);
+export const infoOf = (c) => (c.t === 'unit' ? UNITS[c.id] : c.t === 'gear' ? GEAR[c.id] : DEBUFFS[c.id]);
 export const nameOf = (c) => `${c.job ? JOBS[c.job].name : infoOf(c).name} (${starsOf(c.g)} ${GRADES[c.g]})`;
-export const descOf = (c) => (c.t === 'unit' ? UNITS[c.id].desc : infoOf(c).desc(infoOf(c).v[c.g]) + (c.t === 'buff' && BUFFS[c.id].cls ? ` · ${UNITS[BUFFS[c.id].cls].name} 전용` : ''));
+export const descOf = (c) => (c.t === 'unit' ? UNITS[c.id].desc : infoOf(c).desc(infoOf(c).v[c.g]));
 
 /** 칸마다 나올 확률 */
 export function oddsOf(slices) { const n = slices.reduce((a, s) => a + s.n, 0); return slices.map((s) => s.n / n); }
@@ -58,40 +58,37 @@ function stop(run, at) {
 export function sliceOf(odds, p) { p = ((p % 1) + 1) % 1; let s = 0; for (let i = 0; i < odds.length; i++) if (p < (s += odds[i])) return i; return odds.length - 1; }
 /** 두 번째 화살표의 자리: 위쪽에서 시계 방향으로 0..1 */
 export function setPin(run, a) { run.pin = ((a % 1) + 1) % 1; }
-export const makeItem = (run, c) => ({ uid: run.uid++, t: c.t, id: c.id, g: c.g, ...(c.t === 'unit' ? { buffs: [], x: 0, y: 0 } : {}) });
+export const makeItem = (run, c) => ({ uid: run.uid++, t: c.t, id: c.id, g: c.g, ...(c.t === 'unit' ? { gear: [], x: 0, y: 0 } : {}) });
 
 // ---- 유닛 ----------------------------------------------------------------------------------------------------------
 export const same = (a, b) => a !== b && a.t === b.t && a.id === b.id && a.g === b.g && a.g < (a.t === 'unit' ? 4 : 3);
-const drop = (run, it) => { for (const k of ['bench', 'board']) { const i = run[k].indexOf(it); if (i >= 0) run[k].splice(i, 1); } };
-/** 강화를 붙인다. 종류마다 하나만 남고, 더 높은 등급이 낮은 등급을 덮어쓴다. 달라졌으면 true */
-function imbue(u, { id, g }) { const old = u.buffs.find((b) => b.id === id); if (!old) u.buffs.push({ id, g }); else if (old.g < g) old.g = g; else return false; return true; }
-/** a를 b에 합친다: b가 한 등급 오르고, 강화는 종류마다 높은 쪽을 이어받는다 */
-export function merge(run, a, b) { if (!same(a, b)) return false; drop(run, a); b.g++; if (b.t === 'unit') for (const x of a.buffs) imbue(b, x); return true; }
+const drop = (run, it) => { for (const k of ['bench', 'board', 'gear']) { const i = run[k].indexOf(it); if (i >= 0) run[k].splice(i, 1); } };
+/** 장비를 보관함에 넣는다. 유닛에서 돌아오는 장비는 칸이 꽉 차도 잃지 않는다 */
+const stow = (run, l) => { for (const { id, g } of l) run.gear.push(makeItem(run, { t: 'gear', id, g })); };
+/** 합쳐진 유닛 u가 재료들의 장비를 물려받는다: 등급이 높은 것부터 차고 남는 것은 보관함으로 */
+function inherit(run, u, l) { const all = l.sort((a, b) => b.g - a.g); u.gear = all.slice(0, RULES.gear); stow(run, all.slice(RULES.gear)); }
+/** a를 b에 합친다: b가 한 등급 오르고 장비를 물려받는다 */
+export function merge(run, a, b) { if (!same(a, b)) return false; drop(run, a); b.g++; if (b.t === 'unit') inherit(run, b, [...b.gear, ...a.gear]); return true; }
 /** 아직 직업을 고르지 않은 5성 유닛 */
 export const unchosen = (run) => [...run.board, ...run.bench].find((u) => u.t === 'unit' && u.g === 4 && !u.job) ?? null;
 export function promote(run, u, job) { if (u?.g !== 4 || u.job || FUSIONS[job] || JOBS[job]?.base !== u.id) return false; u.job = job; return true; }
-/** 직업 전용 강화가 맞는 유닛인가. 6성은 재료가 된 직업들의 것을 모두 쓴다 */
-export const fitsBuff = (it, u) => it.t === 'buff' && u.t === 'unit' && (!BUFFS[it.id].cls || (FUSIONS[u.job]?.parts.map((p) => JOBS[p].base) ?? [u.id]).includes(BUFFS[it.id].cls));
-export const canBuff = (it, u) => fitsBuff(it, u) && !u.buffs.some((b) => b.id === it.id && b.g >= it.g);
-export function applyBuff(run, it, u) { if (!canBuff(it, u)) return false; drop(run, it); return imbue(u, it); }
+export const canEquip = (it, u) => it.t === 'gear' && u.t === 'unit' && u.gear.length < RULES.gear;
+export function equip(run, it, u) { if (!canEquip(it, u)) return false; drop(run, it); u.gear.push({ id: it.id, g: it.g }); return true; }
 
 // ---- 6성 조합 ------------------------------------------------------------------------------------------------------
 /** 조합의 재료 자리마다 가진 유닛 (없으면 undefined). 전장에 있는 유닛부터 쓴다 */
 export const partsFor = (run, id) => FUSIONS[id].parts.map((p) => [...run.board, ...run.bench].find((u) => u.job === p));
 export const fusable = (run) => Object.keys(FUSIONS).filter((id) => partsFor(run, id).every(Boolean));
-/** 5성 셋을 6성 하나로 합친다. 전장에 있던 재료의 자리에 서고, 강화는 종류마다 가장 높은 것을 이어받는다 */
+/** 5성 셋을 6성 하나로 합친다. 전장에 있던 재료의 자리에 서고 장비를 물려받는다 */
 export function fuse(run, id) {
   const l = partsFor(run, id); if (!l.every(Boolean)) return null; const spot = l.find((u) => run.board.includes(u)), it = Object.assign(makeItem(run, { t: 'unit', id: FUSIONS[id].base, g: 5 }), { job: id });
-  for (const u of l) { for (const b of u.buffs) imbue(it, b); drop(run, u); }
+  for (const u of l) drop(run, u); inherit(run, it, l.flatMap((u) => u.gear));
   if (spot) { it.x = spot.x; it.y = spot.y; run.board.push(it); } else run.bench.push(it); return it;
 }
 export const useItem = drop;
 export const sellPrice = (it) => RULES.gold.sell * 2 ** it.g;
-/** 판다: 유닛에게 붙어 있던 강화는 대기장소로 돌아온다. 돌아올 자리가 모자라면 팔 수 없다 */
-export function sell(run, it) {
-  const back = it.buffs ?? [], free = room(run) + (run.bench.includes(it) ? 1 : 0); if (back.length > free) return false;
-  drop(run, it); run.gold += sellPrice(it); for (const b of back) run.bench.push(makeItem(run, { t: 'buff', id: b.id, g: b.g })); return true;
-}
+/** 판다: 유닛이 차고 있던 장비는 보관함으로 돌아온다 */
+export function sell(run, it) { drop(run, it); run.gold += sellPrice(it); stow(run, it.gear ?? []); }
 /** 전장에 놓는다. 자리가 없으면 false */
 export function place(run, it, x, y) {
   if (it.t !== 'unit') return false;
@@ -110,17 +107,17 @@ export const forgePrice = (run, k) => (forgeLevel(run, k) >= FORGE_MAX ? null : 
 export const canForge = (run, k) => forgePrice(run, k) !== null && run.gold >= forgePrice(run, k);
 export function forge(run, k) { if (!canForge(run, k)) return false; run.gold -= forgePrice(run, k); run.forge = FORGE.map((_, i) => forgeLevel(run, i) + (i === k ? 1 : 0)); return true; }
 
-/** 강화 효과의 합 */
-export function modsOf(u) { const m = {}; for (const id of Object.keys(BUFFS)) m[id] = 0; for (const b of u.buffs) m[b.id] += BUFFS[b.id].v[b.g]; m.echo = Math.min(0.85, m.echo); m.execute = Math.min(0.5, m.execute); return m; }
+/** 장비 효과의 합 */
+export function modsOf(u) { const m = {}; for (const id of Object.keys(GEAR)) m[id] = 0; for (const b of u.gear) m[b.id] += GEAR[b.id].v[b.g]; m.echo = Math.min(0.85, m.echo); m.execute = Math.min(0.5, m.execute); return m; }
 export function statsOf(run, u) {
   const J = JOBS[u.job], U = { ...UNITS[u.id], ...J }, j = { atk: 1, as: 1, ...J?.k }, m = modsOf(u), f = forgeOf(u.g), k = GRADE_MUL[u.g] * (1 + FORGE[f].add * forgeLevel(run, f)), t = run.traits;
-  return { ...U, cls: u.id, job: u.job, g: u.g, m, crit: U.crit ?? 0, atk: U.atk * j.atk * k * (1 + m.atk + (t.atk ?? 0) * 0.04), as: U.as * j.as * (1 + m.as + (t.as ?? 0) * 0.03) };
+  return { ...U, cls: u.id, job: u.job, g: u.g, m, crit: Math.min(1, (U.crit ?? 0) + m.crit), range: Math.round(U.range * (1 + m.range)), atk: U.atk * j.atk * k * (1 + m.atk + (t.atk ?? 0) * 0.04), as: U.as * j.as * (1 + m.as + (t.as ?? 0) * 0.03) };
 }
 export const powerOf = (run, u) => { const s = statsOf(run, u); return s.atk * s.as + (u.g === 5 ? 1e6 : 0); };                    // 6성은 늘 먼저 세운다
 
 /** 합칠 수 있는 것을 모두 합치고, 강한 순서로 세운다 */
 export function autoArrange(run) {
-  for (let again = true; again;) { again = false; const all = [...run.board, ...run.bench]; for (const a of all) { const b = all.find((o) => same(a, o)); if (b) { const keep = run.board.includes(a) ? a : b; merge(run, keep === a ? b : a, keep); again = true; break; } } }
+  for (let again = true; again;) { again = false; const all = [...run.board, ...run.bench, ...run.gear]; for (const a of all) { const b = all.find((o) => same(a, o)); if (b) { const keep = run.board.includes(a) ? a : b; merge(run, keep === a ? b : a, keep); again = true; break; } } }
   const units = [...run.board, ...run.bench.filter((i) => i.t === 'unit')].sort((a, b) => powerOf(run, b) - powerOf(run, a)), cap = capOf(run), field = units.slice(0, cap), rest = units.slice(cap);
   run.bench = [...run.bench.filter((i) => i.t !== 'unit')]; run.board = field;
   for (const u of rest) run.bench.push(u);
@@ -141,9 +138,11 @@ export function nextWave(run) { if (++run.row >= ROWS) { run.row = 0; run.ch++; 
 export function startWave(run) { if (run.phase !== 'ready') return null; run.phase = 'wave'; return encounter(run); }
 // ---- 상점 -----------------------------------------------------------------------------------------------------
 const some = (run, ids, n) => { const l = [...ids], out = []; while (out.length < n && l.length) out.push(l.splice(Math.floor(rnd(run) * l.length), 1)[0]); return out; };
-/** 강화와 디버프. 등급은 등급 돌림판과 같은 확률로 정해지고 4성이 가장 높다 */
-const stock = (run) => [['buff', Object.keys(BUFFS)], ['debuff', DEBUFF_IDS]].flatMap(([t, ids]) => some(run, ids, RULES.stock[t]).map((id) => { const g = Math.min(3, sliceOf(GRADE_ODDS, rnd(run))); return { t, id, g, price: RULES.price[t][g], sold: false }; }));
-export function buy(run, i) { const s = run.shop?.list[i]; if (!s || s.sold || run.gold < s.price || room(run) < 1) return false; run.gold -= s.price; s.sold = true; run.bench.push(makeItem(run, s)); return true; }
+/** 장비와 디버프. 등급은 등급 돌림판과 같은 확률로 정해지고 4성이 가장 높다 */
+const stock = (run) => [['gear', Object.keys(GEAR)], ['debuff', DEBUFF_IDS]].flatMap(([t, ids]) => some(run, ids, RULES.stock[t]).map((id) => { const g = Math.min(3, sliceOf(GRADE_ODDS, rnd(run))); return { t, id, g, price: RULES.price[t][g], sold: false }; }));
+/** 산 것을 넣을 자리가 있는가: 장비는 보관함, 디버프는 대기장소 */
+export const fits = (run, s) => (s.t === 'gear' ? run.gear.length < RULES.bag : room(run) > 0);
+export function buy(run, i) { const s = run.shop?.list[i]; if (!s || s.sold || run.gold < s.price || !fits(run, s)) return false; run.gold -= s.price; s.sold = true; run[s.t === 'gear' ? 'gear' : 'bench'].push(makeItem(run, s)); return true; }
 /** 5, 15, 25…웨이브 도중에 상인이 온다. 웨이브마다 한 번 */
 export const awaitsShop = (run) => run.phase === 'wave' && typeOf(run) === 'shop' && !run.shopped;
 export function openShop(run) { if (!awaitsShop(run)) return false; run.shopped = true; run.shop = { n: -(run.traits.reroll ?? 0), list: stock(run) }; return true; }
@@ -184,21 +183,21 @@ export function settle(run, win, kills = 0, stolen = 0) {
   if (roundOf(run) === TOTAL) { run.phase = 'clear'; return; }
   run.hearts = Math.min(maxHearts(run), run.hearts + 1); if (relicsLeft(run).length) { run.won = null; run.phase = 'relic'; } else nextWave(run);
 }
-/** 예전 방식(v3~v9)의 도전을 이어받는다: 같은 번호의 웨이브부터. 유닛은 원형 전장에 다시 세운다 */
+/** 예전 방식(v3~v10)의 도전을 이어받는다: 같은 번호의 웨이브부터. 유닛은 원형 전장에 다시 세운다 */
 export function adopt(old) { const run = carry(old); if (run.phase === 'relic' && !relicsLeft(run).length) nextWave(run); return run; }
 function carry(old) {
-  if (old.v >= 6) { const run = { ...old, v: 10 }; if (old.v === 6) reseat(run); return modern(run); }
+  if (old.v >= 6) { const run = { ...old, v: 11 }; if (old.v === 6) reseat(run); return modern(run, old.v === 10); }
   const run = createRun(old.seed, old.traits), v5 = old.v === 5; for (const k of ['s', 'ch', 'hearts', 'gold', 'kills', 'uid', 'bench', 'board']) run[k] = old[k];
   run.relics = [...new Set([...(old.relics ?? []), ...(old.perks ?? [])])]; run.pin = old.pin ?? 0.5; run.rolls = v5 ? old.rolls : old.rolls.unit + (old.rolls.effect ?? 0);
   reseat(run); modern(run); if (v5 && old.phase === 'relic') { run.row = old.row; run.won = RELICS[old.won] ? old.won : null; return run; }
   run.row = Math.max(-1, old.row - 1); if (run.relics.length) nextWave(run); return run;                                     // 유물이 없으면 유물 돌림판부터
 }
-/** 없어진 강화와 유물, 겹쳐 있던 같은 강화, 남은 돌리기 기회는 금화로 돌려준다 */
-function modern(run) {
-  const gone = (b) => !BUFFS[b.id] && !DEBUFFS[b.id]; let gold = 0;
-  for (const u of [...run.board, ...run.bench]) { delete u.hp; if (u.buffs) { const all = [...u.buffs].sort((a, b) => b.g - a.g); u.buffs = []; for (const b of all) if (gone(b) || !imbue(u, b)) gold += RULES.price.buff[b.g]; } }
-  run.bench = run.bench.filter((i) => i.t === 'unit' || !gone(i) || !(gold += RULES.price[i.t][i.g]));
-  if (run.shop) for (const s of run.shop.list) if (gone(s)) s.sold = true; if (run.won && !RELICS[run.won]) run.won = null;
-  run.relics = run.relics.filter((id) => RELICS[id] || !(gold += 60)); gold += (run.rolls ?? 0) * 8; delete run.rolls; run.wheel = run.wheel.map(({ up, ...s }) => s); run.spins = roundOf(run); run.broken = false; run.hearts = Math.min(run.hearts, maxHearts(run)); run.gold += gold; return run;
+/** 예전의 강화는 같은 장비가 된다. 없어진 강화와 유물, 남은 돌리기 기회는 금화로 돌려준다. spun = 이미 금화로 돌림판을 돌리던 도전 */
+function modern(run, spun) {
+  const kept = (b) => (GEAR[b.id] ? true : ((gold += RULES.price.gear[b.g]), false)); let gold = 0; run.gear = [];
+  for (const u of [...run.board, ...run.bench]) { delete u.hp; if (u.buffs) { inherit(run, u, u.buffs.filter(kept)); delete u.buffs; } }
+  stow(run, run.bench.filter((i) => i.t === 'buff').filter(kept)); run.bench = run.bench.filter((i) => i.t === 'unit' || (i.t === 'debuff' && (DEBUFFS[i.id] || !(gold += RULES.price.debuff[i.g]))));
+  if (run.shop) for (const s of run.shop.list) { if (s.t === 'buff') s.t = 'gear'; if (!infoOf(s)) Object.assign(s, { t: 'gear', id: 'atk', sold: true }); } if (run.won && !RELICS[run.won]) run.won = null;
+  run.relics = run.relics.filter((id) => RELICS[id] || !(gold += 60)); gold += (run.rolls ?? 0) * 8; delete run.rolls; run.wheel = run.wheel.map(({ up, ...s }) => s); if (!spun) { run.spins = roundOf(run); run.broken = false; } run.hearts = Math.min(run.hearts, maxHearts(run)); run.gold += gold; return run;
 }
 export { TOTAL };

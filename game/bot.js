@@ -1,5 +1,5 @@
 // 스스로 플레이하는 손. 난이도 시뮬레이션(tools/sim.mjs)과 화면 점검(?auto=1)이 같이 쓴다.
-import { BUFFS, FORGE, FUSIONS, jobsOf } from './data.js';
+import { FORGE, FUSIONS, jobsOf } from './data.js';
 import * as R from './rules.js';
 
 /** 지금 할 수 있는 일을 모두 한다: 전직, 상점, 유물, 돌림판, 배치, 강화. 웨이브 도중에도 부를 수 있다. skill 0 = 아무렇게나, 1 = 생각하며 */
@@ -7,15 +7,15 @@ export function manage(run, skill = 1, rng = Math.random) {
   const any = (n) => Math.floor(rng() * n);
   jobs(run, skill, any);
   if (run.shop) {
-    const good = ['atk', 'as', 'echo', 'vuln', 'poison', 'freeze', 'execute'], v = (s) => { const k = good.indexOf(s.id); return (k < 0 ? 30 : k) - s.g * 4; };
-    for (const s of [...run.shop.list].sort((a, b) => v(a) - v(b))) if (R.room(run) > 2 && (skill || any(2))) R.buy(run, run.shop.list.indexOf(s)); R.leaveShop(run);
+    const good = ['atk', 'as', 'echo', 'crit', 'giant', 'bolt', 'vuln', 'poison', 'execute', 'freeze'], v = (s) => { const k = good.indexOf(s.id); return (k < 0 ? 30 : k) - s.g * 4; };
+    for (const s of [...run.shop.list].sort((a, b) => v(a) - v(b))) if ((s.t === 'gear' || R.room(run) > 2) && (skill || any(2))) R.buy(run, run.shop.list.indexOf(s)); R.leaveShop(run);
   }
   while (run.phase === 'relic') { trim(run); R.spinRelic(run); R.takeRelic(run, 0.5); }
   // 생각하며 할 때는 웨이브마다 한 번 남짓만 돌리고 남는 금화는 강화와 상점에 쓴다
   const more = () => R.canSpin(run) && (skill ? run.spins < 5 + R.roundOf(run) * 1.15 || run.board.length < Math.min(6, R.capOf(run)) : any(4) > 0);
-  while (run.broken || more()) { if (run.broken) R.fixSpin(run, any(run.wheel.length)); else if (R.spin(run).broken) continue; arrange(run); jobs(run, skill, any); buffs(run, skill, any); trim(run); }
+  while (run.broken || more()) { if (run.broken) R.fixSpin(run, any(run.wheel.length)); else if (R.spin(run).broken) continue; arrange(run); jobs(run, skill, any); gear(run, skill, any); trim(run); }
   if (run.bench.some((i) => i.t === 'unit') && run.board.length < R.capOf(run)) arrange(run);
-  buffs(run, skill, any); trim(run); forge(run, skill, any);
+  gear(run, skill, any); trim(run); forge(run, skill, any);
 }
 /** 금화 강화: 상점에서 쓸 돈을 조금 남기고, 값에 비해 전장의 힘이 가장 많이 느는 등급대를 올린다 */
 function forge(run, skill, any) {
@@ -32,8 +32,8 @@ function jobs(run, skill, any) {
   for (let u; (u = R.unchosen(run));) { const l = jobsOf(u.id), at = any(l.length), t = [...l.slice(at), ...l.slice(0, at)]; R.promote(run, u, skill ? t.sort((a, b) => need(b) - need(a))[0] : t[0]); }
   for (let id; (id = R.fusable(run)[0]);) R.fuse(run, id);
 }
-/** 강화는 가장 강한 유닛에게 */
-function buffs(run, skill, any) { for (const it of run.bench.filter((i) => i.t === 'buff')) { const l = run.board.filter((u) => R.canBuff(it, u)); if (l.length) R.applyBuff(run, it, skill ? l.sort((a, b) => R.powerOf(run, b) - (b.buffs.length * 0) - R.powerOf(run, a))[0] : l[any(l.length)]); else if (BUFFS[it.id].cls) R.sell(run, it); } }
+/** 장비는 자리가 남은 유닛 가운데 가장 강한 유닛에게 */
+function gear(run, skill, any) { for (const it of [...run.gear]) { const l = run.board.filter((u) => R.canEquip(it, u)); if (l.length) R.equip(run, it, skill ? l.sort((a, b) => R.powerOf(run, b) - R.powerOf(run, a))[0] : l[any(l.length)]); } }
 /** 대기장소가 가득 차지 않게 약한 것부터 판다 */
 function trim(run) { for (const it of [...run.bench].sort((a, b) => a.g - b.g || (a.t === 'unit' ? -1 : 1))) { if (R.room(run) >= 3) return; R.sell(run, it); } }
 /** 전투 중: 적이 모였거나 보스·정예가 있으면 디버프를 쓴다 */

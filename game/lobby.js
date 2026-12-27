@@ -8,7 +8,7 @@ import { goFull } from './mobile.js';
 const { C, text, button, panel, rect, ctx, W, H } = ui;
 const FIRE = { x: 440, y: 262 };
 /** 모닥불에 둘러앉은 다섯 직업 */
-export const CAMP = [['shield', 3, 342, 256, 1], ['archer', 2, 388, 238, 1], ['mage', 3, 492, 240, -1], ['assassin', 2, 540, 258, -1], ['healer', 3, 306, 236, 1]]
+export const CAMP = [['shield', 3, 384, 258, 1], ['archer', 2, 408, 241, 1], ['mage', 3, 476, 242, -1], ['assassin', 2, 502, 259, -1], ['healer', 3, 358, 243, 1]]
   .map(([kind, g, x, y, face], id) => ({ id, kind, x, y, face, st: { g }, walk: 0, moving: false, swing: -1, flash: 0, dead: false }));
 
 /** 장작과 불꽃: 2px 칸, 초당 8번 바뀐다 */
@@ -44,7 +44,7 @@ export function drawLobby(o) {
   panel(0, 334, W, 26, { alpha: 0.85 });
   text(save.best ? `최고 기록 ${save.best} / ${TOTAL} 웨이브${save.clears ? ` · 마왕 격파 ${save.clears}회` : ''}` : '돌림판을 돌려 유닛을 모으고, 합치고, 배치해 마왕을 쓰러뜨리세요', 10, 342, { size: 11, color: C.dim });
   if (!canSave) text('이 창에서는 기록이 저장되지 않습니다', W - 10, 342, { size: 11, color: C.bad, align: 'right' });
-  for (const u of CAMP) if (ui.inside(u.x - 14, u.y - 44, 28, 46)) ui.tip(UNITS[u.kind].name, UNITS[u.kind].desc, u.x, u.y - 46);
+  for (const u of CAMP) if (ui.inside(u.x - 12, u.y - 30, 24, 32)) ui.tip(UNITS[u.kind].name, UNITS[u.kind].desc, u.x, u.y - 30);
 }
 
 function frame(title, back) {

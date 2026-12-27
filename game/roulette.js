@@ -7,7 +7,7 @@ import { save } from './store.js';
 import * as ui from './ui.js';
 
 const { C, text, button, panel, rect, ctx, ptr } = ui;
-const plain = (run, id) => { const s = statsOf(run, { id, g: 0, buffs: [] }); return [s, UNITS[id]]; };
+const plain = (run, id) => { const s = statsOf(run, { id, g: 0, gear: [] }); return [s, UNITS[id]]; };
 export const SIDE = 192, FLOOR = 300;                                              // 돌림판 자리의 폭, 들판(대기장소)이 시작되는 높이
 const CX = SIDE / 2, CY = 112, LIST = 206, R = 72, N = R * 2 + 1, HUB = 17, TAU = Math.PI * 2, PINK = '#e078f0';
 const disc = document.createElement('canvas'); disc.width = disc.height = N; const dx = disc.getContext('2d'), img = dx.createImageData(N, N), px = new Uint32Array(img.data.buffer);

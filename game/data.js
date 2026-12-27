@@ -54,14 +54,21 @@ export const jobsOf = (cls) => Object.keys(JOBS).filter((j) => JOBS[j].base === 
 export const CLASSES = Object.keys(UNITS);
 
 const pc = (v) => `${Math.round(v * 100)}%`;
-/** 강화 효과. 유닛 하나에 종류마다 하나씩 붙고, 같은 종류는 더 높은 등급이 덮어쓴다. 합쳐도 이어진다. v = 등급별 수치, cls = 그 직업에게만 쓸 수 있음 */
-export const BUFFS = {
-  atk: { name: '날 선 무기', color: '#a04838', v: [0.25, 0.4, 0.65, 1], desc: (v) => `공격력 +${pc(v)}` },
-  as: { name: '전투 훈련', color: '#a07c2c', v: [0.2, 0.32, 0.5, 0.8], desc: (v) => `공격 속도 +${pc(v)}` },
-  echo: { name: '메아리', color: '#6c4890', v: [0.18, 0.28, 0.42, 0.65], desc: (v) => `공격할 때 ${pc(v)} 확률로 한 번 더` },
-  execute: { name: '처형 표식', color: '#54545c', v: [0.12, 0.18, 0.27, 0.4], desc: (v) => `체력 ${pc(v)} 이하 적을 즉시 처치 (보스 제외)` },
-  pierce: { name: '관통 화살', color: '#487044', cls: 'archer', v: [1, 2, 3, 5], desc: (v) => `화살이 적 ${v}명을 더 꿰뚫는다` },
-  chain: { name: '연쇄 마법', color: '#3c5ca0', cls: 'mage', v: [1, 2, 3, 5], desc: (v) => `마법이 다른 적 ${v}명에게 60% 피해로 튄다` },
+/** 장비. 어느 유닛이든 RULES.gear개까지 차고, 한 번 차면 유닛을 팔 때만 돌아온다. 같은 것을 여러 개 차면 더해진다. v = 등급별 수치 */
+export const GEAR = {
+  atk: { name: '강철 검', color: '#a04838', v: [0.25, 0.4, 0.65, 1], desc: (v) => `공격력 +${pc(v)}` },
+  as: { name: '바람 장갑', color: '#a07c2c', v: [0.2, 0.32, 0.5, 0.8], desc: (v) => `공격 속도 +${pc(v)}` },
+  crit: { name: '매의 눈', color: '#8c5c2c', v: [0.15, 0.22, 0.34, 0.5], desc: (v) => `치명타(2배 피해) 확률 +${pc(v)}` },
+  range: { name: '망원경', color: '#3c6c8c', v: [0.2, 0.3, 0.45, 0.7], desc: (v) => `사거리 +${pc(v)}` },
+  giant: { name: '거인 사냥꾼', color: '#8c3050', v: [0.35, 0.55, 0.85, 1.3], desc: (v) => `보스와 정예에게 주는 피해 +${pc(v)}` },
+  echo: { name: '메아리 반지', color: '#6c4890', v: [0.18, 0.28, 0.42, 0.65], desc: (v) => `공격할 때 ${pc(v)} 확률로 한 번 더` },
+  bolt: { name: '번개 구슬', color: '#3c5ca0', v: [0.15, 0.22, 0.33, 0.5], desc: (v) => `공격할 때 ${pc(v)} 확률로 적 3명에게 번개` },
+  jolt: { name: '천둥 망치', color: '#5c6478', v: [0.1, 0.15, 0.23, 0.35], desc: (v) => `공격할 때 ${pc(v)} 확률로 0.8초 기절` },
+  chill: { name: '서리 목걸이', color: '#3c84a8', v: [0.25, 0.35, 0.5, 0.75], desc: (v) => `공격할 때 ${pc(v)} 확률로 2초 둔화` },
+  execute: { name: '사신의 낫', color: '#54545c', v: [0.12, 0.18, 0.27, 0.4], desc: (v) => `체력 ${pc(v)} 이하 적을 즉시 처치 (보스 제외)` },
+  aura: { name: '지휘 깃발', color: '#a03c2c', v: [0.12, 0.18, 0.27, 0.4], desc: (v) => `주변 아군의 공격력 +${pc(v)}` },
+  drum: { name: '전쟁 북', color: '#7c5030', v: [0.12, 0.18, 0.27, 0.4], desc: (v) => `주변 아군의 공격 속도 +${pc(v)}` },
+  luck: { name: '행운 주머니', color: '#6c7c30', v: [0.08, 0.12, 0.18, 0.28], desc: (v) => `처치할 때 ${pc(v)} 확률로 금화 +1` },
 };
 /** 디버프. 전투 중 적에게 끌어다 쓰고 사라진다. 놓은 곳 주변(R)의 적 모두에게 걸린다 */
 export const DEBUFFS = {
@@ -148,8 +155,9 @@ export const RULES = {
   hearts: 3, relics: 3, glitch: 0.05, startGold: 30, comeback: 3, bench: 12, crowd: 40, linger: 12, bossTime: 90,    // glitch = '기능 고장'으로 돌림판이 멈출 확률, comeback = 목숨을 잃었을 때 받는 금화 (돌림판을 이만큼 돌릴 값), crowd = 길에 이만큼 쌓이면 목숨을 잃는다, linger = 마지막 무리가 나온 뒤 웨이브가 끝나기까지의 시간, bossTime = 보스를 잡아야 하는 시간
   spin: { cost: 5, every: 2 },                                 // 돌림판 값: 처음에는 5, 두 번 돌릴 때마다 1씩 오른다
   gold: { fight: 16, shop: 16, elite: 34, boss: 65, round: 0.7, sell: 3 },    // 웨이브를 막으면 받는 금화. round = 웨이브 번호마다 더하는 값
-  stock: { buff: 3, debuff: 2 }, restock: 10,                  // 상점에 놓이는 수, 진열을 바꾸는 값 (바꿀 때마다 +10)
-  price: { buff: [12, 22, 40, 72], debuff: [8, 14, 26, 48] },  // 등급별 가격
+  gear: 3, bag: 10, joltCd: 3,                                 // 유닛 하나가 차는 장비 수, 장비 보관함의 칸 수 (꽉 차면 살 수 없다), 장비로 기절한 적이 다시 기절하기까지의 시간
+  stock: { gear: 3, debuff: 2 }, restock: 10,                  // 상점에 놓이는 수, 진열을 바꾸는 값 (바꿀 때마다 +10)
+  price: { gear: [12, 22, 40, 72], debuff: [8, 14, 26, 48] },  // 등급별 가격
 };
 /** 전장에 세울 수 있는 유닛 수 */
 export const fieldCap = (round) => 6 + Math.floor((round - 1) / 5);

@@ -5,6 +5,8 @@ import { lord, D, FEET, MID } from './demon.js';
 import { materialId } from '../engine/pixelcore.js';
 
 export const CELL = 2;
+/** 전장에 서는 캐릭터의 크기 배율. 카드와 돌림판의 그림은 1배 */
+export const SMALL = 0.6;
 /** 캐릭터는 배경 조명에 물들지 않고 그린 색 그대로 보인다 */
 const FLAT = materialId({ unlit: true });
 const INK = 0x0c0a10, num = (s) => parseInt(s.slice(1), 16);
@@ -705,7 +707,7 @@ function rects(m) {
   const close = () => { if (cur) { const id = `${cur[0]},${cur[2]},${cur[4]}`, up = open.get(id); if (up) { up[3]++; now.set(id, up); } else { runs.push(cur); now.set(id, cur); } } cur = null; };
   for (const k of ks) { const x = kx(k), y = ky(k), c = m.get(k); if (y !== row) { close(); open = y === row + 1 ? now : new Map(); now = new Map(); row = y; } if (cur && cur[0] + cur[2] === x && cur[4] === c) cur[2]++; else { close(); cur = [x, y, 1, 1, c]; } }
   close();
-  return runs.flatMap(([x, y, w, h, c]) => [x * CELL, (y - 1) * CELL, w * CELL, h * CELL, c]);                                    // 발밑 외곽선이 땅에 닿게 한 칸 올린다
+  return runs.flatMap(([x, y, w, h, c]) => [x, y - 1, w, h, c]);                                    // 발밑 외곽선이 땅에 닿게 한 칸 올린다
 }
 const frames = new Map();
 function frame(kind, g, mode, n, rage) {
@@ -725,23 +727,23 @@ export const RAMPS = (() => {
   return [[...s]];
 })();
 
-export const bodyOf = (kind, g = 0) => ({ size: kind === 'demon' ? 124 : (spec(kind, g).rows + 1) * CELL });
+export const bodyOf = (kind, g = 0) => ({ size: Math.round((kind === 'demon' ? 124 : (spec(kind, g).rows + 1) * CELL) * SMALL) });
 
 /**
  * 한 순간의 모습. swing: -1 또는 0..1 (0.45에 명중), walk: -1 또는 0..1, down: 0..1 쓰러짐, rage: 마왕의 분노
  * @returns {{ draw(r: any, x: number, y: number, z: number): void, paint(t: any, x: number, y: number, col?: number): void }}
  */
-export function pose(kind, g, { t = 0, walk = -1, swing = -1, face = 1, down = 0, rage = false }) {
+export function pose(kind, g, { t = 0, walk = -1, swing = -1, face = 1, down = 0, rage = false, size = 1 }) {
   const boss = kind === 'demon' || spec(kind, 0).s > 1;
   let mode = 'i', n = Math.floor(t * 3) % 4, push = 0;
   if (down > 0) { mode = 'd'; n = down < 0.35 ? 1 : down < 0.75 ? 2 : 3; }
   else if (swing >= 0) { mode = 'a'; n = beat(swing); push = LUNGE[n] * (boss ? 1.6 : ['bow', 'gun'].includes(spec(kind, 0).act) ? -0.3 : 1); }
   else if (walk >= 0) { mode = 'w'; n = Math.floor(walk * 8) % 8; }
   else if (kind !== 'demon' && (t * 0.37 + kind.length * 0.13) % 1 > 0.955) { mode = 'b'; n = 0; }
-  const F = frame(kind, kind in HERO ? g : 0, mode, n, rage && kind === 'demon'), dx = Math.round(push);
-  const paint = (q, x, y, col) => { for (let i = 0; i < F.length; i += 5) { const a = F[i] + dx, w = F[i + 2]; q.rect(x + (face < 0 ? -a - w : a), y + F[i + 1], w, F[i + 3], col ?? F[i + 4]); } };
+  const F = frame(kind, kind in HERO ? g : 0, mode, n, rage && kind === 'demon'), dx = Math.round(push * size), k = CELL * size, e = (v) => Math.round(v * k);   // 칸의 경계를 반올림해 틈 없이 도트에 맞춘다
+  const paint = (q, x, y, col) => { for (let i = 0; i < F.length; i += 5) { const a = e(F[i]), w = e(F[i] + F[i + 2]) - a, b = e(F[i + 1]), h = e(F[i + 1] + F[i + 3]) - b; q.rect(x + (face < 0 ? -a - dx - w : a + dx), y + b, w, h, col ?? F[i + 4]); } };
   const wide = (kind === 'demon' ? 76 : Math.round(22 * spec(kind, 0).s * (kind.startsWith('ogre') ? 1.5 : 1))) * (n === 3 && mode === 'd' && kind !== 'demon' ? 1.6 : 1);
-  return { paint, draw(r, x, y, z) { const w = Math.round(wide), sx = Math.round(x - w / 2), b = r.batch; b.style({ z: z + 0.002, occ: 0, emis: 0 }); b.rect(sx + 3, y - 3, w - 6, 6, GROUND.shade); b.rect(sx, y - 1, w, 3, GROUND.shade); b.style({ z, occ: 0, emis: 0, mat: FLAT }); paint(b, x, y); b.style({ mat: 0 }); } };
+  return { paint, draw(r, x, y, z) { const w = Math.round(wide * size), sx = Math.round(x - w / 2), b = r.batch; b.style({ z: z + 0.002, occ: 0, emis: 0 }); b.rect(sx + 3, y - 3, w - 6, 6, GROUND.shade); b.rect(sx, y - 1, w, 3, GROUND.shade); b.style({ z, occ: 0, emis: 0, mat: FLAT }); paint(b, x, y); b.style({ mat: 0 }); } };
 }
 
 /** 2D 캔버스에 초상화를 그린다 (카드용). scale = 배율 */

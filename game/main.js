@@ -2,7 +2,7 @@
 import { createApp, setFrame } from '../engine/pixelcore.js';
 import * as font from '../engine/ui/font.js';
 import { act } from './stageart.js';
-import { pose, bodyOf, warmUp, GROUND } from './art.js';
+import { pose, bodyOf, warmUp, GROUND, SMALL } from './art.js';
 import { save, keep } from './store.js';
 import { CAMP, drawFire, drawLobby, drawTraits, drawSettings } from './lobby.js';
 import { createFx, createSound } from './fx.js';
@@ -99,11 +99,11 @@ const depth = (y) => (y > 300 ? 0.345 - (y - 340) * 0.0004 : 0.47 - ((y - 80) / 
 function drawUnit(r, u) {
   const dying = u.dead ? Math.min(1, u.deadT / 0.35) : 0;
   if (u.dead && u.deadT > 0.4 && Math.floor(u.deadT * 16) % 2) return;             // 쓰러진 뒤 깜빡이며 사라진다
-  const b = pose(u.look ?? u.kind, u.st.g ?? 0, { t: u.frozen > 0 ? 0 : G.t + u.id * 0.7, walk: u.moving ? u.walk : -1, swing: u.swing, face: u.face, down: dying, rage: u.kind === 'demon' && u.hp < u.max * 0.4 });
-  const x = Math.round(u.x - (u.kind === 'demon' ? 0 : u.face * dying * 6)), y = Math.round(u.y), z = depth(u.y);
+  const b = pose(u.look ?? u.kind, u.st.g ?? 0, { t: u.frozen > 0 ? 0 : G.t + u.id * 0.7, walk: u.moving ? u.walk : -1, swing: u.swing, face: u.face, down: dying, rage: u.kind === 'demon' && u.hp < u.max * 0.4, size: SMALL });
+  const x = Math.round(u.x - (u.kind === 'demon' ? 0 : u.face * dying * 4)), y = Math.round(u.y), z = depth(u.y);
   if (u.st.g === 5 && !u.st.clone && !u.dead) {                                     // 6성의 발밑에는 빛 고리가 돈다
-    r.fx.style({ blend: 'alpha' }); const k = 1 + 0.06 * Math.sin(G.t * 4 + u.id); r.fx.ellipse(x, y - 1, 21 * k, 9 * k, 0xff6088, 0.3); r.fx.ellipse(x, y - 1, 13, 5, 0xfce078, 0.28);
-    for (let i = 0; i < 6; i++) { const a = G.t * 1.8 + i * 1.047, h = ((G.t * 0.7 + i * 0.37) % 1) * 26; r.fx.rect(Math.round(x + Math.cos(a) * 21), Math.round(y - 2 + Math.sin(a) * 8 - h), 2, 3, i % 2 ? 0xfce078 : 0xff6088, 0.9 - h / 34); }
+    r.fx.style({ blend: 'alpha' }); const k = 1 + 0.06 * Math.sin(G.t * 4 + u.id); r.fx.ellipse(x, y - 1, 14 * k, 6 * k, 0xff6088, 0.3); r.fx.ellipse(x, y - 1, 9, 4, 0xfce078, 0.28);
+    for (let i = 0; i < 6; i++) { const a = G.t * 1.8 + i * 1.047, h = ((G.t * 0.7 + i * 0.37) % 1) * 16; r.fx.rect(Math.round(x + Math.cos(a) * 14), Math.round(y - 2 + Math.sin(a) * 6 - h), 1, 2, i % 2 ? 0xfce078 : 0xff6088, 0.9 - h / 21); }
   }
   if (u.st.clone) { const a = 0.72; r.fx.style({ blend: 'alpha' }); b.paint({ rect: (x0, y0, w, h, c) => r.fx.rect(x0, y0, w, h, c, a) }, x, y); return; }
   b.draw(r, x, y, z);
@@ -113,23 +113,23 @@ function drawShot(r, s) {
   if (s.delay > 0) return;
   const total = Math.hypot(s.tx - s.x0, s.ty - s.y0) || 1, u = Math.min(1, Math.hypot(s.x - s.x0, s.y - s.y0) / total), arc = (s.look === 'arrow' || s.look === 'shell' || s.look === 'spear') && !s.hit.length ? Math.sin(u * Math.PI) * Math.min(s.look === 'shell' ? 70 : 26, total * (s.look === 'shell' ? 0.3 : 0.13)) : 0, y = s.y - arc;
   if (s.look === 'arrow') {
-    const a = s.ang - (arc ? Math.cos(u * Math.PI) * 0.35 * Math.sign(Math.cos(s.ang)) : 0), c = Math.cos(a) * 9, d = Math.sin(a) * 9;
+    const a = s.ang - (arc ? Math.cos(u * Math.PI) * 0.35 * Math.sign(Math.cos(s.ang)) : 0), c = Math.cos(a) * 6, d = Math.sin(a) * 6;
     r.batch.style({ z: 0.33, emis: 30, occ: 0 }); r.batch.line(s.x - c, y - d, s.x, y, 1, 0xf0ead4); r.batch.rect(Math.round(s.x) - 1, Math.round(y) - 1, 2, 2, 0xe0e8f0); r.batch.style({ emis: 0 });
   } else if (s.look === 'bolt') {
     const c = Math.cos(s.ang), d = Math.sin(s.ang); r.fx.style({ blend: 'alpha' }); r.fx.line(s.x - c * 60, y - d * 60, s.x, y, 3, 0xf0b838, 0.45); r.fx.line(s.x - c * 26, y - d * 26, s.x, y, 3, 0xfff4e8, 1);
   } else if (s.look === 'spear' || s.look === 'dagger') {                          // 던진 창과 단검: 자루, 날, 뒤에 남는 바람 자국
-    const c = Math.cos(s.ang), d = Math.sin(s.ang), L = s.look === 'spear' ? 32 : 11, q = (a, b, w, col, o = 1) => r.fx.line(s.x - c * a, y - d * a, s.x - c * b, y - d * b, w, col, o); r.fx.style({ blend: 'alpha' });
-    q(L * 1.9, L, 3, 0xf4f0e0, 0.28); q(L + 1, -2, 5, 0x14101c); q(L, 0, 3, s.look === 'spear' ? 0xb88450 : 0x8c5c34); q(L * 0.34, -1, 3, s.crit ? 0xfce078 : 0xd4dee8); if (s.look === 'spear') q(L * 0.5, L * 0.36, 3, 0xcc4038);
+    const c = Math.cos(s.ang), d = Math.sin(s.ang), L = s.look === 'spear' ? 20 : 8, q = (a, b, w, col, o = 1) => r.fx.line(s.x - c * a, y - d * a, s.x - c * b, y - d * b, w, col, o); r.fx.style({ blend: 'alpha' });
+    q(L * 1.9, L, 2, 0xf4f0e0, 0.28); q(L + 1, -1, 4, 0x14101c); q(L, 0, 2, s.look === 'spear' ? 0xb88450 : 0x8c5c34); q(L * 0.34, -1, 2, s.crit ? 0xfce078 : 0xd4dee8); if (s.look === 'spear') q(L * 0.5, L * 0.36, 2, 0xcc4038);
   } else if (s.look === 'shuriken') {
-    const a = G.t * 26, x = Math.round(s.x), yy = Math.round(y); r.fx.style({ blend: 'alpha' }); for (let i = 0; i < 4; i++) { const q = a + i * 1.571; r.fx.line(x, yy, x + Math.cos(q) * 7, yy + Math.sin(q) * 7, 3, 0x14101c, 1); r.fx.line(x, yy, x + Math.cos(q) * 6, yy + Math.sin(q) * 6, 2, 0xd4dee8, 1); }
+    const a = G.t * 26, x = Math.round(s.x), yy = Math.round(y); r.fx.style({ blend: 'alpha' }); for (let i = 0; i < 4; i++) { const q = a + i * 1.571; r.fx.line(x, yy, x + Math.cos(q) * 5, yy + Math.sin(q) * 5, 2, 0x14101c, 1); r.fx.line(x, yy, x + Math.cos(q) * 4, yy + Math.sin(q) * 4, 1, 0xd4dee8, 1); }
   } else if (s.look === 'shell') {
-    r.fx.style({ blend: 'alpha' }); r.fx.circle(s.x - Math.cos(s.ang) * 6, y + 2, 3, 0x9c8c70, 0.4); r.fx.circle(s.x, y, 5, 0x14101c, 1); r.fx.circle(s.x - 1, y - 2, 1.6, 0x98a8bc, 1);
+    r.fx.style({ blend: 'alpha' }); r.fx.circle(s.x - Math.cos(s.ang) * 6, y + 1, 2, 0x9c8c70, 0.4); r.fx.circle(s.x, y, 3.5, 0x14101c, 1); r.fx.circle(s.x - 1, y - 1, 1.2, 0x98a8bc, 1);
   } else if (s.look === 'meteor') {
     const c = Math.cos(s.ang), d = Math.sin(s.ang); r.fx.style({ blend: 'alpha' }); r.fx.line(s.x - c * 54, y - d * 54, s.x, y, 5, 0xb83034, 0.4); r.fx.line(s.x - c * 34, y - d * 34, s.x, y, 7, 0xf07040, 0.7); r.fx.circle(s.x, y, 10, 0xf07040, 1); r.fx.circle(s.x, y, 6, 0xfff0b0, 1);
   } else {
-    const col = { fire: [0xf07040, 0xfff0b0], hex: [0x74a83c, 0xd4f49c], dark: [0x481c74, 0xd4f49c], ice: [0x78c0f0, 0xffffff], light: [0xf0b838, 0xfff4e8] }[s.look] ?? [0x4474b0, 0xe0f0fc], k = s.look === 'fire' ? 5 : 3.5;
+    const col = { fire: [0xf07040, 0xfff0b0], hex: [0x74a83c, 0xd4f49c], dark: [0x481c74, 0xd4f49c], ice: [0x78c0f0, 0xffffff], light: [0xf0b838, 0xfff4e8] }[s.look] ?? [0x4474b0, 0xe0f0fc], k = s.look === 'fire' ? 3.6 : 2.6;
     r.fx.style({ blend: 'alpha' });
-    for (let i = 3; i > 0; i--) r.fx.circle(s.x - Math.cos(s.ang) * i * 4, y - Math.sin(s.ang) * i * 4, k - i * 0.8, col[0], 0.6 - i * 0.13);
+    for (let i = 3; i > 0; i--) r.fx.circle(s.x - Math.cos(s.ang) * i * 3, y - Math.sin(s.ang) * i * 3, k - i * 0.6, col[0], 0.6 - i * 0.13);
     r.fx.circle(s.x, y, k, col[0], 1); r.fx.circle(s.x, y, k * 0.5, col[1], 1);
   }
 }
@@ -167,12 +167,12 @@ const scene = {
   },
   drawUi(u) {
     if (G.view !== 'run') return;
-    const bar = (x0, y0, h, big, hp) => { const w = big ? 26 : 16, x = Math.round(x0 - w / 2) - cam.x, y = Math.round(y0 - h - 5); u.rect(x - 1, y - 1, w + 2, 4, 0x14101c); u.rect(x, y, Math.max(1, Math.round(w * hp)), 2, 0xe85048); };
+    const bar = (x0, y0, h, big, hp) => { const w = big ? 20 : 12, x = Math.round(x0 - w / 2) - cam.x, y = Math.round(y0 - h - 5); u.rect(x - 1, y - 1, w + 2, 4, 0x14101c); u.rect(x, y, Math.max(1, Math.round(w * hp)), 2, 0xe85048); };
     if (!G.battle) return;
     for (const m of G.battle.units) {
       if (m.dead) continue; const h = bodyOf(m.look, m.st.g ?? 0).size;
       const marks = [[m.slow, 0x90a4e0], [m.poison, 0xa4e060], [m.vulnT, 0xf088c0]].filter(([v]) => v > 0); if (m.side) marks.forEach(([, c], i) => { const x = Math.round(m.x - marks.length * 3 + i * 6), y = Math.round(m.y - h - 11); u.rect(x - 1, y - 1, 6, 6, 0x14101c); u.rect(x, y, 4, 4, c); });
-      if (m.side && !m.st.boss && m.hp < m.max) bar(m.x, m.y, h, h > 50, m.hp / m.max);
+      if (m.side && !m.st.boss && m.hp < m.max) bar(m.x, m.y, h, h > 30, m.hp / m.max);
     }
     if (save.nums) for (const n of G.fx.nums) font.draw(u, String(n.v), Math.round(n.x), Math.round(n.y - 14 * Math.min(1, n.t * 3)), { font: n.crit ? font.FONT_BOLD : font.FONT_TINY, color: n.c, outline: 0x14101c, align: 'center' });
   },
@@ -225,6 +225,7 @@ function drawRun() {
   if (G.call > 0 && r.phase === 'wave') { const T = NODES[R.typeOf(r)], a = Math.min(1, G.call * 2, (1.6 - G.call) * 6); ctx.globalAlpha = 0.55 * a; rect(SIDE, 102, W - SIDE, 44, C.ink); ctx.globalAlpha = a; text(`${R.roundOf(r)}웨이브${T.name === '전투' ? '' : ` · ${T.name}`}`, MID, 110, { align: 'center', scale: 2, size: 14, color: T.color }); ctx.globalAlpha = 1; }
   const ready = r.shop || G.npc?.state === 'open' ? null : S.drawReady(r, G.t); if (ready) { G.book = ready; sound.play('pick'); ui.ptr.click = false; }
   if (G.paused) text('멈춤', MID, 116, { align: 'center', scale: 2, size: 14, color: C.gold });
+  if (G.battle && !G.tut && !r.shop && !first() && r.row >= 0) S.drawMeter(r, G.battle);
   const said = S.drawBench(r, G.battle); if (said) { sound.play(said[0]); if (said[1]) say(said[1]); }
   const o = drawSide(r, { busy: busy || !!up || !!book || shut || (!!G.tut && !tutor.canSpin(G.tut)), pick: G.pickSlot }); drawWheelTop(S.spots(r)); S.drawDrag();
   if (busy && !S.drag.it) persist();

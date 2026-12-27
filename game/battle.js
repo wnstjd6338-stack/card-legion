@@ -10,15 +10,15 @@ const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
 /** run.board의 유닛들이 싸운다. 배치, 합성, 강화, 판매는 언제든 run만 바꾸면 전투에 바로 나타난다. enc가 없으면 첫 웨이브를 기다린다 */
 export function createBattle(run, seed, enc = null) {
   let rng = rngFrom(seed), S = enc ?? { waves: [], mul: 1 }, id = 0; const has = (r) => run.relics.includes(r);
-  const B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, waves: [], boss: null, kills: 0, gold: 0, total: 0, curseR: DEBUFFS.R, jobs: new Set() };
+  const B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, waves: [], boss: null, kills: 0, gold: 0, total: 0, curseR: DEBUFFS.R, jobs: new Set(), dmg: new Map(), span: 0 };                    // dmg = 이번 웨이브에 유닛(run의 것)마다 준 피해, span = 그동안 흐른 시간
   const emit = (type, o) => { if (B.events.length < 400) B.events.push({ type, ...o }); }, alive = (side) => B.units.filter((u) => u.side === side && !u.dead);
 
   function add(side, kind, st, x, y) {
     const u = { id: id++, side, kind, role: st.base ?? kind, st, m: st.m ?? NONE, x, y, hp: st.hp ?? 1, max: st.hp ?? 1, cd: 0.2 + rng() * 0.5, swing: -1, hit: false, target: null, face: side ? -1 : 1,
-      stun: 0, frozen: 0, slow: 0, burn: 0, burnDps: 0, poison: 0, poisonDps: 0, vulnT: 0, vuln: 0, blessT: 0, bless: 0, fury: 0, hits: 0, moving: false, dead: false, deadT: 0, flash: 0, flashAt: -1, slamCd: st.slam ?? 0, metCd: st.meteor ?? 0, sums: 0, walk: rng(), lx: x, ly: y, look: st.job ?? kind, skillCd: 1.5, ttl: 0 };
+      stun: 0, frozen: 0, slow: 0, joltT: 0, aura: 0, drum: 0, burn: 0, burnDps: 0, burnBy: null, poison: 0, poisonDps: 0, poisonBy: null, vulnT: 0, vuln: 0, blessT: 0, bless: 0, fury: 0, hits: 0, moving: false, dead: false, deadT: 0, flash: 0, flashAt: -1, slamCd: st.slam ?? 0, metCd: st.meteor ?? 0, sums: 0, walk: rng(), lx: x, ly: y, look: st.job ?? kind, skillCd: 1.5, ttl: 0 };
     B.units.push(u); return u;
   }
-  const keyOf = (it) => `${it.g}|${it.job ?? ''}|${it.buffs.map((b) => b.id + b.g)}|${run.relics.length}|${run.forge}`;
+  const keyOf = (it) => `${it.g}|${it.job ?? ''}|${it.gear.map((b) => b.id + b.g)}|${run.relics.length}|${run.forge}`;
   /** run.board와 전장을 맞춘다: 새로 놓인 유닛은 들어오고, 거둔 유닛은 나가고, 달라진 유닛은 능력치를 다시 계산한다 */
   B.sync = () => {
     B.units = B.units.filter((u) => !u.src || run.board.includes(u.src));
@@ -31,16 +31,16 @@ export function createBattle(run, seed, enc = null) {
   B.put = (it) => { B.sync(); const u = B.units.find((v) => v.src === it); if (u) { u.x = u.lx = it.x; u.y = u.ly = it.y; u.swing = -1; u.target = null; } };
   /** 다음 웨이브 */
   B.next = (seed2, e) => {
-    rng = rngFrom(seed2); S = e; Object.assign(B, { t: 0, over: null, boss: null, total: 0, last: S.waves.length ? S.waves[S.waves.length - 1][0] : 0, waves: S.waves.map((w) => [...w]) });
+    rng = rngFrom(seed2); S = e; Object.assign(B, { t: 0, over: null, boss: null, total: 0, dmg: new Map(), span: 0, last: S.waves.length ? S.waves[S.waves.length - 1][0] : 0, waves: S.waves.map((w) => [...w]) });
     for (const [, w] of S.waves) for (const n of Object.values(w)) B.total += n;
-    for (const u of alive(0)) u.fury = 0; B.sync();
+    for (const u of alive(0)) u.fury = 0; for (const u of alive(1)) u.joltT = 0; B.sync();
   };
   /** 디버프를 (x, y) 주변의 적에게 쓴다. 걸린 적의 수를 돌려준다 */
   B.debuff = (it, x, y) => {
     const v = DEBUFFS[it.id].v[it.g], reach = B.curseR, hit = alive(1).filter((u) => Math.hypot(u.x - x, (u.y - y) * 1.3) <= reach + (u.st.boss ? 22 : 6));
     for (const u of hit) {
       if (it.id === 'freeze') u.frozen = u.stun = Math.max(u.stun, v * (u.st.boss ? 0.5 : 1)); else if (it.id === 'slow') u.slow = Math.max(u.slow, v);
-      else if (it.id === 'poison') { u.poison = 5; u.poisonDps = Math.max(u.poisonDps, (u.max * v * (u.st.boss ? 0.25 : u.st.elite ? 0.6 : 1)) / 5); }
+      else if (it.id === 'poison') { u.poison = 5; u.poisonBy = null; u.poisonDps = Math.max(u.poisonDps, (u.max * v * (u.st.boss ? 0.25 : u.st.elite ? 0.6 : 1)) / 5); }
       else { u.vulnT = 12; u.vuln = Math.max(u.vuln, v); }
     }
     if (hit.length) emit('curse', { x, y, r: reach, id: it.id }); return hit.length;
@@ -78,11 +78,13 @@ export function createBattle(run, seed, enc = null) {
   function daze(x, y, r, t) { for (const a of alive(0)) if (Math.hypot(a.x - x, (a.y - y) * 1.3) <= r) { a.stun = Math.max(a.stun, t); emit('stun', { x: a.x, y: a.y }); } }
 
   // ---- 피해 ---------------------------------------------------------------------------------------------------------
+  /** 딜미터기에 적는다. 분신이 준 피해는 주인의 것 */
+  const credit = (from, v) => { const s = from?.src ?? from?.owner; if (s && v > 0) B.dmg.set(s, (B.dmg.get(s) ?? 0) + v); };
   function hurt(u, dmg, from, o = {}) {
     if (u.dead || dmg <= 0) return;
-    let d = dmg * (1 - u.st.armor) * (u.vulnT > 0 ? 1 + u.vuln : 1); const fm = from?.m ?? NONE;
+    const fm = from?.m ?? NONE; let d = dmg * (1 - u.st.armor) * (u.vulnT > 0 ? 1 + u.vuln : 1) * (fm.giant && (u.st.boss || u.st.elite) ? 1 + fm.giant : 1);
     if (fm.execute && !u.st.boss && (u.hp - d) / u.max < fm.execute * (u.st.elite ? 0.5 : 1)) { d = u.hp + 1; emit('execute', { x: u.x, y: u.y }); }
-    u.hp -= d; if (B.t - u.flashAt > 0.3) { u.flash = 0.07; u.flashAt = B.t; } emit('hurt', { x: u.x, y: u.y, v: Math.round(d), side: 1, crit: !!o.crit, big: !!u.st.boss });
+    credit(from, Math.min(d, u.hp)); u.hp -= d; if (B.t - u.flashAt > 0.3) { u.flash = 0.07; u.flashAt = B.t; } emit('hurt', { x: u.x, y: u.y, v: Math.round(d), side: 1, crit: !!o.crit, big: !!u.st.boss });
     if (u.hp <= 0) die(u, from);
   }
   function die(u, from) {
@@ -90,53 +92,61 @@ export function createBattle(run, seed, enc = null) {
     if (from.kind === 'assassin' && from.st.job !== 'ninja' && from.st.g >= 2) from.sure = true;
     if (from.st.job === 'avenger') from.fury = Math.min(1.5, from.fury + 0.05);
     if (from.st.job === 'thief' || from.st.job === 'plague') { const n = u.st.boss ? 10 : u.st.elite ? 5 : 1; B.gold += n; emit('coin', { x: u.x, y: u.y, v: n }); }
+    if (from.m.luck && rng() < from.m.luck) { B.gold++; emit('coin', { x: u.x, y: u.y, v: 1 }); }
   }
   function blast(x, y, r, dmg, from, look, o = {}) {
     emit('blast', { x, y, r, look });
-    for (const v of alive(1)) if (Math.hypot(v.x - x, (v.y - y) * 1.3) <= r + (v.st.boss ? 14 : 5)) { hurt(v, dmg, from, o); if (o.burn) { v.burn = 3; v.burnDps = Math.max(v.burnDps, dmg * 0.18); } if (o.hex) afflict(v, o.hex); }
+    for (const v of alive(1)) if (Math.hypot(v.x - x, (v.y - y) * 1.3) <= r + (v.st.boss ? 14 : 5)) { hurt(v, dmg, from, o); if (o.burn) { v.burn = 3; if (dmg * 0.18 >= v.burnDps) { v.burnDps = dmg * 0.18; v.burnBy = from; } } if (o.hex) afflict(v, o.hex, from); }
   }
-  /** 공격에 실린 저주: 둔화, 빙결, 기절, 받는 피해 증가, 중독(초당 피해) */
-  function afflict(v, h) {
+  /** 공격에 실린 저주: 둔화, 빙결, 기절, 받는 피해 증가, 중독(초당 피해). chill, jolt는 장비의 둔화와 기절 */
+  function afflict(v, h, from) {
     if (v.dead) return; const b = v.st.boss ? 0.35 : 1;
     if (h.slow) v.slow = Math.max(v.slow, h.slow * b); if (h.freeze) v.frozen = v.stun = Math.max(v.stun, h.freeze * b); if (h.stun) { v.stun = Math.max(v.stun, h.stun * b); emit('stun', { x: v.x, y: v.y }); }
     if (h.vuln) { v.vulnT = Math.max(v.vulnT, 4); v.vuln = Math.max(v.vuln, h.vuln); }
-    if (h.poison) { v.poison = Math.max(v.poison, 4); v.poisonDps = Math.max(v.poisonDps, h.poison); }
+    if (h.poison) { v.poison = Math.max(v.poison, 4); if (h.poison >= v.poisonDps) { v.poisonDps = h.poison; v.poisonBy = from; } }
+    if (h.chill) v.slow = Math.max(v.slow, 2 * b); if (h.jolt && B.t >= v.joltT) { v.joltT = B.t + RULES.joltCd; v.stun = Math.max(v.stun, 0.8 * b); emit('stun', { x: v.x, y: v.y }); }
   }
   function nearest(u, list) { let best = null, bd = 1e9; for (const v of list) { const d = dist(u, v); if (d < bd) { bd = d; best = v; } } return best; }
 
   // ---- 아군 ---------------------------------------------------------------------------------------------------------
-  /** 공격력에 곱하는 값: 발키리나 버퍼의 응원(큰 쪽만), 어벤저의 분노 */
-  const might = (u) => (B.jobs.has('valkyrie') ? 1.5 : B.jobs.has('buffer') ? 1.3 : 1) * (1 + u.fury);
+  /** 공격력에 곱하는 값: 발키리나 버퍼의 응원(큰 쪽만), 어벤저의 분노, 깃발 */
+  const might = (u) => (B.jobs.has('valkyrie') ? 1.5 : B.jobs.has('buffer') ? 1.3 : 1) * (1 + u.fury) * (1 + u.aura);
+  /** 깃발과 북: 가까운 다른 아군에게 준다. 겹치면 가장 큰 것만 */
+  function auras(l) { for (const u of l) u.aura = u.drum = 0; for (const s of l) if ((s.m.aura || s.m.drum) && !s.st.clone) for (const u of l) if (u !== s && dist(u, s) <= NEAR) { u.aura = Math.max(u.aura, s.m.aura); u.drum = Math.max(u.drum, s.m.drum); } }
+  /** 번개 구슬: 노린 적과 그 옆의 둘을 차례로 때린다 */
+  function zap(u, v, dmg) { let at = u; const done = []; for (let f = v; f && done.length < 3; f = nearest(at, alive(1).filter((e) => !done.includes(e) && e.x < SEEN && dist(e, at) < 110))) { emit('chain', { x: at.x, y: at.y - 7, x2: f.x, y2: f.y - 7 }); done.push(f); at = f; hurt(f, dmg, u); } }
   function shoot(u, v, look, dmg, o = {}) {
-    const [x, y] = o.at ?? [u.x + u.face * 9, u.y - 15];
-    B.shots.push({ look, from: u, x, y, tx: v.x, ty: v.y - 10, target: v, dmg, sp: o.sp ?? (look === 'arrow' ? 330 : 190), hex: o.hex, pierce: o.pierce ?? 0, hit: [], splash: o.splash ?? 0, burn: !!o.burn, chain: o.chain ?? 0, crit: !!o.crit, ang: 0, x0: x, y0: y, delay: o.delay ?? 0, life: 3 });
+    const [x, y] = o.at ?? [u.x + u.face * 6, u.y - 9];
+    B.shots.push({ look, from: u, x, y, tx: v.x, ty: v.y - 6, target: v, dmg, sp: o.sp ?? (look === 'arrow' ? 330 : 190), hex: u.proc ? { ...o.hex, ...u.proc } : o.hex, pierce: o.pierce ?? 0, hit: [], splash: o.splash ?? 0, burn: !!o.burn, crit: !!o.crit, ang: 0, x0: x, y0: y, delay: o.delay ?? 0, life: 3 });
   }
   /** 공격이 나가는 순간 */
   function strike(u) {
     const v = u.target, st = u.st, m = u.m; u.hits++; const special = st.g >= 2 && u.hits % 4 === 0, third = u.hits % 3 === 0;
     if (u.kind === 'healer' && st.g < 5 && (!v || !third) && bless(u, special)) return; if (!v || v.dead) return;
     const crit = u.sure || (st.crit && rng() < st.crit), dmg = st.atk * (crit ? 2 : 1) * might(u), times = m.echo && rng() < m.echo ? 2 : 1; u.sure = false; if (times === 2) emit('echo', { x: u.x, y: u.y });
+    const jolt = !!m.jolt && rng() < m.jolt, chill = !!m.chill && rng() < m.chill; u.proc = jolt || chill ? { jolt, chill } : null;
     for (let k = 0; k < times; k++) switch (st.job ?? u.role) {
-      case 'sniper': shoot(u, v, 'bolt', dmg, { pierce: m.pierce, delay: k * 0.2, sp: 760, crit }); break;
-      case 'cannon': shoot(u, v, 'shell', dmg, { splash: st.splash * (1 + 0.12 * (m.pierce ?? 0)), delay: k * 0.2, sp: 230, crit }); break;
+      case 'sniper': shoot(u, v, 'bolt', dmg, { delay: k * 0.2, sp: 760, crit }); break;
+      case 'cannon': shoot(u, v, 'shell', dmg, { splash: st.splash, delay: k * 0.2, sp: 230, crit }); break;
       case 'ninja': shoot(u, v, 'shuriken', dmg, { pierce: 1, delay: k * 0.1, sp: 380, crit }); break;
-      case 'volcano': shoot(u, v, 'meteor', dmg, { at: [v.x - 70, v.y - 250], sp: 420, splash: st.splash, burn: true, chain: m.chain, delay: k * 0.2, crit }); break;
-      case 'blizzard': shoot(u, v, 'ice', dmg, { splash: st.splash, chain: m.chain, delay: k * 0.15, crit, hex: { slow: 1.6, freeze: third ? 1.1 : 0 } }); break;
-      case 'warlock': shoot(u, v, 'dark', dmg, { splash: st.splash, chain: m.chain, delay: k * 0.15, crit, hex: { vuln: st.hexed } }); break;
+      case 'volcano': shoot(u, v, 'meteor', dmg, { at: [v.x - 70, v.y - 250], sp: 420, splash: st.splash, burn: true, delay: k * 0.2, crit }); break;
+      case 'blizzard': shoot(u, v, 'ice', dmg, { splash: st.splash, delay: k * 0.15, crit, hex: { slow: 1.6, freeze: third ? 1.1 : 0 } }); break;
+      case 'warlock': shoot(u, v, 'dark', dmg, { splash: st.splash, delay: k * 0.15, crit, hex: { vuln: st.hexed } }); break;
       case 'healer': case 'priest': case 'buffer': shoot(u, v, 'light', dmg, { delay: k * 0.15, crit }); break;
-      case 'master': shoot(u, v, ['spear', 'dagger', 'shuriken'][(u.hits + k) % 3], dmg, { pierce: 1 + m.pierce, delay: k * 0.04, sp: 520, crit }); break;
+      case 'master': shoot(u, v, ['spear', 'dagger', 'shuriken'][(u.hits + k) % 3], dmg, { pierce: 1, delay: k * 0.04, sp: 520, crit }); break;
       case 'valkyrie': shoot(u, v, 'spear', dmg, { pierce: 3, delay: k * 0.15, sp: 420, crit }); break;
-      case 'plague': shoot(u, v, 'hex', dmg, { splash: st.splash, chain: m.chain, delay: k * 0.15, sp: 260, crit, hex: { vuln: st.hexed, poison: dmg * 0.4 } }); break;
-      case 'frost': shoot(u, v, 'ice', dmg, { splash: st.splash, chain: m.chain, delay: k * 0.15, sp: 260, crit, hex: { slow: 2.2, freeze: third ? 1.3 : 0 } }); break;
+      case 'plague': shoot(u, v, 'hex', dmg, { splash: st.splash, delay: k * 0.15, sp: 260, crit, hex: { vuln: st.hexed, poison: dmg * 0.4 } }); break;
+      case 'frost': shoot(u, v, 'ice', dmg, { splash: st.splash, delay: k * 0.15, sp: 260, crit, hex: { slow: 2.2, freeze: third ? 1.3 : 0 } }); break;
       case 'meteor': {
-        const drop = (t, d, o) => shoot(u, t, 'meteor', d, { at: [t.x - 70, t.y - 250], sp: 460, splash: st.splash * (1 + 0.08 * m.pierce), burn: true, crit, ...o }); drop(v, dmg, { chain: m.chain, delay: k * 0.2 });
+        const drop = (t, d, o) => shoot(u, t, 'meteor', d, { at: [t.x - 70, t.y - 250], sp: 460, splash: st.splash, burn: true, crit, ...o }); drop(v, dmg, { delay: k * 0.2 });
         if (u.hits % 4 === 0) { const l = alive(1).filter((f) => f.x < SEEN); for (let i = 0; i < 5; i++) drop(l[Math.floor(rng() * l.length)], dmg * 0.6, { delay: 0.12 + i * 0.12 }); } break;
       }
-      case 'mage': shoot(u, v, st.g >= 2 ? 'fire' : 'orb', dmg, { splash: st.splash * (st.g >= 2 ? 1.6 : 1), burn: st.g >= 2, chain: m.chain, delay: k * 0.15, crit }); break;
-      case 'archer': case 'rapid': for (let i = 0; i < (special ? 3 : 1); i++) shoot(u, v, 'arrow', dmg * (i ? 0.7 : 1), { crit, pierce: m.pierce, delay: i * 0.09 + k * 0.12 }); break;
+      case 'mage': shoot(u, v, st.g >= 2 ? 'fire' : 'orb', dmg, { splash: st.splash * (st.g >= 2 ? 1.6 : 1), burn: st.g >= 2, delay: k * 0.15, crit }); break;
+      case 'archer': case 'rapid': for (let i = 0; i < (special ? 3 : 1); i++) shoot(u, v, 'arrow', dmg * (i ? 0.7 : 1), { crit, delay: i * 0.09 + k * 0.12 }); break;
       case 'assassin': case 'thief': case 'shadow': shoot(u, v, 'dagger', dmg, { crit, delay: k * 0.1, sp: 400 }); break;
       default: shoot(u, v, 'spear', dmg, { crit, pierce: special ? 3 : 1, delay: k * 0.15, sp: 360, hex: { slow: 0.8, stun: special ? 0.8 : 0 } });                     // 창병과 그 전직
     }
+    if (m.bolt && rng() < m.bolt) zap(u, v, st.atk * 0.8 * might(u));                          // 바로 때리므로 맨 나중에: 먼저 하면 노린 적이 사라질 수 있다
   }
   /** 성직자: 가까운 아군의 공격 속도를 올려 준다. 이미 모두 축복받았으면 false */
   function bless(u, all) {
@@ -150,12 +160,12 @@ export function createBattle(run, seed, enc = null) {
     if (j === 'valkyrie') { u.skillCd = 4; emit('cheer', { x: u.x, y: u.y, r: 170 }); for (const a of alive(0)) { a.bless = Math.max(a.blessT > 0 ? a.bless : 0, u.st.bless); a.blessT = 5; } return; }
     if (j === 'plague' || j === 'frost') {
       if (!foes.length) return; const ice = j === 'frost'; u.skillCd = ice ? 9 : 7; emit('storm', { x: RING.x, y: RING.y, look: ice ? 'ice' : 'hex' });
-      for (const f of foes) { afflict(f, ice ? { freeze: 1.8 } : { slow: 2.5, vuln: u.st.hexed, poison: u.st.atk * 0.4 * might(u) }); emit('curse', { x: f.x, y: f.y, r: 16, id: ice ? 'freeze' : 'poison' }); } return;
+      for (const f of foes) { afflict(f, ice ? { freeze: 1.8 } : { slow: 2.5, vuln: u.st.hexed, poison: u.st.atk * 0.4 * might(u) }, u); emit('curse', { x: f.x, y: f.y, r: 16, id: ice ? 'freeze' : 'poison' }); } return;
     }
     if (j === 'buffer') { u.skillCd = 4; emit('cheer', { x: u.x, y: u.y }); return; }
     if (j === 'shielder') { const l = foes.filter((f) => dist(f, u) <= NEAR); if (!l.length) return; u.skillCd = 6; emit('guard', { x: u.x, y: u.y }); for (const f of l) { hurt(f, u.st.atk * 1.5 * might(u), u); afflict(f, { stun: 1.2 }); } return; }
     if (!foes.length) return; const all = j === 'master'; u.skillCd = all ? 7 : 9; emit('vanish', { x: u.x, y: u.y });
-    for (const [a, b] of all ? [[-19, 3], [19, 3], [0, -13]] : [[-15, -5], [15, 5]]) { const c = add(0, u.kind, { ...u.st, atk: u.st.atk * (all ? 0.35 : 0.5), clone: true }, u.x + a, u.y + b); c.ttl = 6; c.cd = 0.2; }
+    for (const [a, b] of all ? [[-19, 3], [19, 3], [0, -13]] : [[-15, -5], [15, 5]]) { const c = add(0, u.kind, { ...u.st, atk: u.st.atk * (all ? 0.35 : 0.5), clone: true }, u.x + a, u.y + b); c.ttl = 6; c.cd = 0.2; c.owner = u.src; }
   }
   /** 제자리에서 사거리 안의 적을 쏜다. 저격수는 가장 튼튼한 적을, 나머지는 가까운 적을 노린다 */
   function ally(u, dt, foes) {
@@ -169,11 +179,11 @@ export function createBattle(run, seed, enc = null) {
 
   function think(u, dt, foes, friends) {
     u.moving = false; if (u.flash > 0) u.flash -= dt;
-    if (u.burn > 0) { u.burn -= dt; u.hp -= u.burnDps * dt; } if (u.poison > 0) { u.poison -= dt; u.hp -= u.poisonDps * dt; } if (u.side && u.hp <= 0) return die(u, null);
+    if (u.burn > 0) { u.burn -= dt; credit(u.burnBy, Math.min(u.hp, u.burnDps * dt)); u.hp -= u.burnDps * dt; } if (u.poison > 0) { u.poison -= dt; credit(u.poisonBy, Math.min(u.hp, u.poisonDps * dt)); u.hp -= u.poisonDps * dt; } if (u.side && u.hp <= 0) return die(u, null);
     if (u.vulnT > 0 && (u.vulnT -= dt) <= 0) u.vuln = 0; if (u.blessT > 0 && (u.blessT -= dt) <= 0) u.bless = 0; if (u.frozen > 0) u.frozen -= dt;
     if (u.stun > 0) { u.stun -= dt; u.swing = -1; return; }
     const slow = u.slow > 0 ? 0.4 : 1; if (u.slow > 0) u.slow -= dt;
-    const rate = u.side ? 1 : u.st.as * (1 + u.bless); u.cd -= dt * rate;
+    const rate = u.side ? 1 : u.st.as * (1 + u.bless + u.drum); u.cd -= dt * rate;
     if (u.side) foe(u, dt, friends, slow); else ally(u, dt, foes);
     if (u.swing >= 0) {                                                        // 휘두르는 중: 0..1, 0.45에서 나간다
       u.swing += dt * Math.max(2.6, rate * 1.6); if (!u.hit && u.swing >= 0.45) { u.hit = true; strike(u); } if (u.swing >= 1) u.swing = -1;
@@ -183,16 +193,14 @@ export function createBattle(run, seed, enc = null) {
   function flyShots(dt) {
     for (const s of B.shots) {
       if (s.delay > 0) { s.delay -= dt; continue; }
-      s.life -= dt; if (s.target && !s.target.dead) { s.tx = s.target.x; s.ty = s.target.y - 10; }
+      s.life -= dt; if (s.target && !s.target.dead) { s.tx = s.target.x; s.ty = s.target.y - 6; }
       const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), k = s.sp * dt; if (d > 1) s.ang = Math.atan2(dy, dx);
       if (d > k) { s.x += (dx / d) * k; s.y += (dy / d) * k; continue; }
       s.x = s.tx; s.y = s.ty; const foes = alive(1);
       if (s.splash) {
-        blast(s.x, s.y + 10, s.splash, s.dmg, s.from, s.look, { burn: s.burn, hex: s.hex, crit: s.crit }); let at = s.target; const done = [s.target];
-        for (let n = 0; n < s.chain && at; n++) { const nx = nearest(at, foes.filter((f) => !f.dead && !done.includes(f) && dist(f, at) < 130)); if (!nx) break; emit('chain', { x: at.x, y: at.y - 12, x2: nx.x, y2: nx.y - 12 }); hurt(nx, s.dmg * 0.6, s.from); done.push(nx); at = nx; }
-        s.life = 0;
+        blast(s.x, s.y + 6, s.splash, s.dmg, s.from, s.look, { burn: s.burn, hex: s.hex, crit: s.crit }); s.life = 0;
       } else {
-        if (!s.target.dead) { hurt(s.target, s.dmg, s.from, { crit: s.crit }); if (s.hex) afflict(s.target, s.hex); emit('hit', { x: s.x, y: s.y, look: s.look }); }
+        if (!s.target.dead) { hurt(s.target, s.dmg, s.from, { crit: s.crit }); if (s.hex) afflict(s.target, s.hex, s.from); emit('hit', { x: s.x, y: s.y, look: s.look }); }
         s.hit.push(s.target); const nx = s.pierce > 0 ? nearest(s.target, foes.filter((f) => !f.dead && !s.hit.includes(f) && dist(f, s.target) < 110)) : null;
         if (nx) { s.pierce--; s.target = nx; s.dmg *= 0.85; } else s.life = 0;
       }
@@ -212,9 +220,9 @@ export function createBattle(run, seed, enc = null) {
   }
 
   B.update = (dt) => {
-    B.events.length = 0; B.sync(); if (B.over) B.over.t += dt; else B.t += dt;
+    B.events.length = 0; B.sync(); B.span += dt; if (B.over) B.over.t += dt; else B.t += dt;
     while (!B.over && B.waves.length && (B.t >= B.waves[0][0] || (B.t > 1 && !alive(1).length))) spawn(B.waves.shift()[1]);
-    const a = alive(0), e = alive(1); B.jobs = new Set(a.map((u) => u.st.job)); if (!B.over) judge(e);
+    const a = alive(0), e = alive(1); B.jobs = new Set(a.map((u) => u.st.job)); auras(a); if (!B.over) judge(e);
     const seen = e.filter((u) => u.x < SEEN); for (const u of a) think(u, dt, seen.filter((x) => !x.dead), a); for (const u of e) if (!u.dead) think(u, dt, a, e);
     for (const z of B.zones) if ((z.t -= dt) <= 0) { emit('blast', { x: z.x, y: z.y, r: z.r, look: 'meteor' }); daze(z.x, z.y, z.r, 2); } B.zones = B.zones.filter((z) => z.t > 0);
     flyShots(dt);
