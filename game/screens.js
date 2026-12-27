@@ -1,7 +1,7 @@
 // 전투 밖의 화면: 다트 던지기, 배치, 타일 고르기, 상점. 그리고 위쪽의 유물 줄과 딜미터기.
 import { ROWS, NODES, RULES, RELICS, UNITS, JOBS, TRAPS, GRADES, starsOf, GRADE_COLORS, ENEMIES } from './data.js';
 import * as R from './rules.js';
-import { D, CX, CY, drawBoard, drawFly, ready, toss, target, aim, cellUnder, pips } from './darts.js';
+import { D, CX, CY, drawBoard, drawFly, ready, toss, spotOf, cellUnder, pips } from './darts.js';
 import { portrait } from './art.js';
 import { drawCat } from './cat.js';
 import { save, keep } from './store.js';
@@ -47,15 +47,15 @@ function tabs(run, y, darts) { [['unit', '유닛 판'], ['trap', '함정 판']].
 // ---- 다트 ----------------------------------------------------------------------------------------------------------
 /** 던졌으면 'throw' */
 export function drawDarts(run, t) {
-  shade(0.5); const y = up(), l = run.boards[D.view], hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity, spot = target(run); let out = null; drawBoard(run, l, t, Object.fromEntries(hits.map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot, spot && R.chanceAt(run, spot));
-  tabs(run, y, true); if (spot && aim(run, t, spot)) out = 'throw'; drawFly();
+  shade(0.5); const y = up(), l = run.boards[D.view], hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity; let out = null; drawBoard(run, l, t, Object.fromEntries(hits.map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot);
+  tabs(run, y, true); if (ready(run) && spotOf()) { ui.point(); if (ptr.click) { toss(run); out = 'throw'; } } drawFly();
   const at = hits.at(-1)?.cell ?? -1, top = y + 36, row = (all, a, name) => { const list = all.filter((it) => it.uid < soon), step = Math.min(30, 270 / Math.max(1, list.length - 1)); text(name, PX + 8, a + 4, { size: 11, color: C.gold }); list.forEach((c, i) => { const x = PX + 40 + Math.round(i * step); ui.well(x, a, 28, 34, colorOf(c)); ui.thumb(c, x + 1, a + 1, 26, 32); if (ui.inside(x, a, i < list.length - 1 ? step : 28, 34)) { ui.point(true); ui.tip(R.titleOf(c), R.descOf(c), x + 14, a - 4, colorOf(c), c.t === 'unit' ? [R.statsOf(run, c), null] : null); } }); };
   panel(PX, top, PW, 86, { alpha: 0.92 }); row(run.units, top + 6, '유닛'); row(run.traps, top + 46, '함정');
   panel(PX, top + 92, PW, 112, { alpha: 0.92 }); if (at >= 0) info(run, l[at], PX + 12, top + 101, PW - 24); else foes(run, PX + 12, top + 101);
   // 남은 다트: 던질 때마다 하나씩 사라진다
   const n = run.left[D.view], b = top + 208; ctx.globalAlpha = 0.55; rect(PX + 62, b, 180, 30, C.ink); ctx.globalAlpha = 1; for (let i = 0; i < n; i++) ui.icon(D.view === 'unit' ? 'dart' : 'trapdart', Math.round(PX + 66 + i * Math.min(30, 144 / Math.max(1, n - 1))), b + 1, 2);
   if (button('일괄 투척', PX + PW - 98, b, 98, 30, { off: !ready(run), fill: '#a04828' })) { toss(run, true); out = 'throw'; }
-  cat(PX + 22, 356, t, save.guide && (D.view === 'unit' ? ui.touch ? '누른 채 겨누고 떼서 던져! 노란 띠는 x2야.' : '노란 띠를 겨눠 던져 봐! x2면 둘이 나와.' : '이번엔 함정이야. 적이 밟는 순간 터져!'), 268); return out;
+  cat(PX + 22, 356, t, save.guide && (D.view === 'unit' ? '판을 눌러 던져 봐! x2 칸이면 둘이 나와.' : '이번엔 함정이야. 적이 밟는 순간 터져!'), 268); return out;
 }
 const foeTip = (k, x, y) => ui.tip(ENEMIES[k].name, ENEMIES[k].boss ? '보스' : ENEMIES[k].elite ? '정예' : '일반 몬스터', x, y);
 /** 이번 라운드의 적 */
@@ -98,14 +98,16 @@ export function drawTiles(run, t) {
 // ---- 상점 -----------------------------------------------------------------------------------------------------------
 /** 살 칸 번호, 'restock', 'leave' 또는 null */
 export function drawShop(run) {
-  shade(0.35); const y0 = ui.touch ? 70 : 62; let out = null; panel(92, y0, 456, 192, { alpha: 0.96, edge: C.gold }); ui.banner('떠돌이 상인의 유물', 320, y0 - 8);
+  shade(0.35); const y0 = ui.touch ? 70 : 62; let out = null; const h = ui.touch ? 30 : 24, e = y0 + 171, b = e + h + 5; panel(92, y0, 456, b + h + 8 - y0, { alpha: 0.96, edge: C.gold }); ui.banner('떠돌이 상인의 유물', 320, y0 - 8);
   run.shop.list.forEach((s, i) => {
     const I = RELICS[s.id], x = 104 + i * 146, y = y0 + 20, n = R.count(run, s.id), price = R.priceOf(run, s.id), can = !s.sold && R.open(run, s.id) && run.gold >= price, over = ui.inside(x, y, 140, 134), yy = y - (over && can ? 2 : 0);
     panel(x, yy, 140, 134, { fill: s.sold ? '#181422' : over && can ? '#443560' : C.panel2, edge: s.sold ? '#3c3450' : C.gold, alpha: 1, glow: over && can }); if (s.sold) { text('팔림', x + 70, y + 60, { align: 'center', color: '#5c5470' }); return; }
     rect(x + 53, yy + 10, 34, 34, C.ink); rect(x + 54, yy + 11, 32, 32, C.gold); rect(x + 55, yy + 12, 30, 30, I.color); ui.icon(s.id, x + 56, yy + 13, 2); text(I.name, x + 70, yy + 50, { align: 'center', color: C.gold }); ui.wrap(I.desc, 122, 11).slice(0, 3).forEach((l, k) => text(l, x + 70, yy + 66 + k * 12, { size: 11, align: 'center' })); if (n || I.max) text(`가진 수 ${n}${I.max ? ` / 최대 ${I.max}` : ''}`, x + 70, yy + 103, { size: 11, align: 'center', color: C.dim });
     ui.icon('gold', x + 48, yy + 115); text(price, x + 66, yy + 117, { color: run.gold >= price ? C.gold : C.bad }); if (over && can) { ui.point(); if (ptr.click) out = i; }
   });
-  const q = R.restockPrice(run), h = ui.touch ? 30 : 24, b = y0 + 159; if (button(q ? `진열 바꾸기 (${q})` : '진열 바꾸기 (무료)', 166, b, 150, h, { off: run.gold < q })) out = 'restock'; if (button('다음 라운드로', 324, b, 150, h, { fill: '#8c4a2c' })) out = 'leave'; return out;
+  const q = R.restockPrice(run); text(run.shop.cut ? '이번 상점에서는 다트판을 이미 고쳤습니다' : '다트판 고치기: 상점마다 둘 중 하나를 한 번만', 320, y0 + 158, { size: 11, align: 'center', color: C.dim });
+  [['drop', '칸 삭제', '#8c2c34'], ['copy', '칸 복사', '#34683c']].forEach(([how, n, fill], i) => { if (button(`${n} (${RULES.edit[how]})`, 166 + i * 158, e, 150, h, { off: !R.canEdit(run, how), fill })) out = how; });
+  if (button(q ? `진열 바꾸기 (${q})` : '진열 바꾸기 (무료)', 166, b, 150, h, { off: run.gold < q })) out = 'restock'; if (button('다음 라운드로', 324, b, 150, h, { fill: '#8c4a2c' })) out = 'leave'; return out;
 }
 
 // ---- 딜미터기 --------------------------------------------------------------------------------------------------------
@@ -120,4 +122,13 @@ export function drawMeter(B) {
     if (ui.inside(x, yy, w, 12)) { ui.point(true); ui.tip(R.titleOf(u), `${i + 1}위 · 이번 전투 피해 ${short(v)} (${Math.round((v / sum) * 100)}%)\n초당 ${short(v / Math.max(1, B.t))}`, x + w / 2, yy - 4, colorOf(u)); }
   });
   if (head) { ui.point(); if (ptr.click) { save.meter = !save.meter; keep(); } }
+}
+
+/** 지우거나 복사할 칸 고르기. [판, 칸]이면 확정, 'back'이면 돌아가기 */
+export function drawCut(run, t) {
+  const Q = D.cut, drop = Q.how === 'drop', y = up(), h = ui.touch ? 30 : 26; shade(0.6); tabs(run, y); if (Q.t !== D.view) { Q.t = D.view; Q.at = -1; }
+  const cells = run.boards[D.view], n = cells.length, m = n + (drop ? -1 : 1), over = cellUnder(run), glow = {}, room = R.roomFor(run, Q.how, D.view), pc = (v) => `${Math.round(1000 / v) / 10}%`; if (over >= 0) { ui.point(); glow[over] = '#fff4c0'; if (ptr.click) Q.at = over; } if (Q.at >= 0) glow[Q.at] = drop ? C.bad : C.good; drawBoard(run, cells, t, glow);
+  const c = cells[Q.at] ?? cells[over], a = y + 36; panel(PX, a, PW, 160, { alpha: 0.95 }); text(drop ? '지울 칸을 고르세요' : '복사할 칸을 고르세요', PX + 12, a + 9, { color: drop ? '#ff98a0' : C.good });
+  text(room ? `${n}칸에서 ${m}칸으로 · 칸마다 나올 확률 ${pc(n)}에서 ${pc(m)}로` : drop ? `한 판에 ${RULES.cells[0]}칸은 남겨야 합니다` : `한 판에 ${RULES.cells[1]}칸까지만 둘 수 있습니다`, PX + 12, a + 27, { size: 11, color: room ? C.dim : C.bad }); if (c) info(run, c, PX + 12, a + 50, PW - 24);
+  if (button(`${drop ? '삭제하기' : '복사하기'} (${RULES.edit[Q.how]})`, PX, a + 168, 200, h, { off: !cells[Q.at] || !room, fill: drop ? '#8c2c34' : '#34683c' })) return [D.view, Q.at]; return button('돌아가기', PX + 208, a + 168, PW - 208, h) ? 'back' : null;
 }

@@ -70,19 +70,11 @@ export function cellAt(run, t, x, y) { const n = run.boards[t].length; return Ma
 export const chanceOf = (run) => ({ x2: RULES.x2 + count(run, 'double') * 0.05, x3: RULES.x3 + count(run, 'triple') * 0.03 });
 /** 두 배 칸은 two부터 판 끝까지, 세 배 칸은 from부터 to까지 (반지름). 다트가 판에 고르게 꽂히므로 넓이가 곧 확률이다 */
 export function ringsOf(run) { const { x2, x3 } = chanceOf(run); return { two: Math.sqrt(1 - x2), from: Math.sqrt(0.2), to: Math.sqrt(0.2 + x3) }; }
-/** (x, y)를 겨눴을 때 두 배, 세 배 칸에 꽂힐 확률. 흩어지는 동그라미 안을 고르게 재 본다 */
-export function chanceAt(run, [x, y]) {
-  const g = ringsOf(run); let all = 0, x2 = 0, x3 = 0;
-  for (let i = 0; i < 600; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.5) / 600) * RULES.spread, q = Math.hypot(x + Math.cos(a) * d, y + Math.sin(a) * d); if (q > 1) continue; all++; if (q >= g.two) x2++; else if (q >= g.from && q < g.to) x3++; }
-  return { x2: x2 / all, x3: x3 / all };
-}
-/** 다트를 던진다. aim = 겨눈 자리 [x, y]: 그 둘레 RULES.spread 안에 꽂힌다. 겨누지 않으면 판의 아무 데나 고르게 꽂힌다.
- *  두 배와 세 배 칸이면 같은 것이 그만큼 나온다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
+/** 다트를 던진다. 판의 아무 데나 고르게 꽂히고, 두 배와 세 배 칸이면 같은 것이 그만큼 나온다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
  *  { x, y = 판에 붙은 자리(판과 함께 돈다), sx, sy = 화면의 자리, cell, item, n = 나온 수 } */
-export function throwDart(run, t, turn = 0, aim = null) {
+export function throwDart(run, t, turn = 0) {
   if (run.phase !== 'dart' || !run.left[t]) return null; run.left[t]--;
-  let sx, sy; do { const a = rnd(run) * Math.PI * 2, r = Math.sqrt(rnd(run)) * (aim ? RULES.spread : 1); sx = (aim?.[0] ?? 0) + Math.cos(a) * r; sy = (aim?.[1] ?? 0) + Math.sin(a) * r; } while (Math.hypot(sx, sy) > 1);      // 판 밖이면 다시
-  const d = Math.hypot(sx, sy), w = turn * Math.PI * 2, x = sx * Math.cos(w) + sy * Math.sin(w), y = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, x, y), g = ringsOf(run), n = d >= g.two ? 2 : d >= g.from && d < g.to ? 3 : 1, dart = { t, x, y, cell, uid: run.uid };
+  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)), sx = Math.cos(a) * d, sy = Math.sin(a) * d, w = turn * Math.PI * 2, x = sx * Math.cos(w) + sy * Math.sin(w), y = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, x, y), g = ringsOf(run), n = d >= g.two ? 2 : d >= g.from && d < g.to ? 3 : 1, dart = { t, x, y, cell, uid: run.uid };
   let item; for (let i = 0; i < n; i++) { item = { ...run.boards[t][cell], uid: run.uid++ }; (t === 'unit' ? run.units : run.traps).push(item); seat(run, item); }
   run.stuck.push(dart); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, sx, sy, item, n };
 }
@@ -111,6 +103,13 @@ function stock(run) { const l = RELIC_IDS.filter((id) => open(run, id)), out = [
 export function buy(run, i) { const s = run.shop?.list[i]; if (!s || s.sold || !open(run, s.id) || run.gold < priceOf(run, s.id)) return false; run.gold -= priceOf(run, s.id); s.sold = true; gain(run, s.id); return true; }
 export const restockPrice = (run) => Math.max(0, RULES.restock * (run.shop.n + 1));
 export function restock(run) { if (!run.shop || run.gold < restockPrice(run)) return false; run.gold -= restockPrice(run); run.shop.n++; run.shop.list = stock(run); return true; }
+/** 다트판의 칸을 지우거나('drop') 복사할('copy') 수 있나. 상점에 한 번 들를 때마다 둘 중 하나를 한 번만 */
+export const canEdit = (run, how) => run.phase === 'shop' && !run.shop.cut && run.gold >= RULES.edit[how];
+export const roomFor = (run, how, t) => (how === 'drop' ? run.boards[t].length > RULES.cells[0] : run.boards[t].length < RULES.cells[1]);
+export function editCell(run, how, t, i) {
+  const l = run.boards[t]; if (!canEdit(run, how) || !roomFor(run, how, t) || !l[i]) return false; run.gold -= RULES.edit[how]; run.shop.cut = true;
+  if (how === 'drop') l.splice(i, 1); else l.splice(i, 0, { ...l[i] }); return true;
+}
 export function leaveShop(run) { if (run.phase !== 'shop') return false; run.shop = null; next(run); return true; }
 
 // ---- 전투 앞뒤 -------------------------------------------------------------------------------------------------------

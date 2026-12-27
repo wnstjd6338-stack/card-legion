@@ -37,7 +37,7 @@ export function drawLobby(o) {
   shade(0.2);
   text('카드 군단', 150, 40, { size: 15, bold: true, scale: 4, align: 'center', color: C.gold });
   text('다트 한 발에 걸린 60라운드', 150, 112, { align: 'center' });
-  const list = [...(o.resume ? [['이어하기', 'fight', o.resume, true, `${o.stage}라운드`], ['처음부터 시작', 'again', o.start]] : [['게임 시작', 'fight', o.start, true]]), ['특성', 'soul', () => o.open('traits'), false, `영혼석 ${save.souls}`], ['설정', 'gear', () => o.open('settings')]];
+  const list = [...(o.resume ? [['이어하기', 'fight', o.resume, true, `${o.stage}라운드`], ['처음부터 시작', 'restart', o.start]] : [['게임 시작', 'fight', o.start, true]]), ['특성', 'soul', () => o.open('traits'), false, `영혼석 ${save.souls}`], ['설정', 'gear', () => o.open('settings')]];
   let y = 136; const end = 136 + list.length * 39;
   for (const cx of [92, 208]) for (let q = 124; q < end; q += 6) { rect(cx - 2, q, 5, 7, C.ink); rect(cx - 1, q + 1, 3, 5, '#a07848'); rect(cx, q + 2, 1, 3, C.ink); rect(cx - 1, q + 1, 1, 3, '#e0b878'); }   // 명패를 매단 사슬
   for (const [label, id, run, main, sub] of list) { const h = main ? 40 : 30; if (ui.plaque(label, id, 50, y, 200, h, { main, sub })) run(); y += h + 9; }

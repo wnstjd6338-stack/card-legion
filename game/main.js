@@ -45,14 +45,19 @@ function tileAct(o) {
   const r = G.run; if (o === 'reroll') { if (R.reroll(r)) sound.play('leap'); return persist(); } if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], what = R.putTile(r, ...o); if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `${R.nameOf(r.boards[tile.t][o[1]])}! 능력치 +10%` : `${R.nameOf(tile)} 타일을 판에 놓았습니다`); }
   save.guide = false; if (r.phase === 'shop') sound.play('bell'); reset(); persist();
 }
-function shopAct(o) { const r = G.run; if (o === 'leave') { R.leaveShop(r); reset(); sound.play('pick'); } else if (o === 'restock') { if (R.restock(r)) sound.play('leap'); } else if (R.buy(r, o)) sound.play('heal'); persist(); }
+function shopAct(o) { const r = G.run; if (o === 'leave') { R.leaveShop(r); reset(); sound.play('pick'); } else if (o === 'restock') { if (R.restock(r)) sound.play('leap'); } else if (o === 'drop' || o === 'copy') { D.cut = { how: o, at: -1 }; sound.play('pick'); } else if (R.buy(r, o)) sound.play('heal'); persist(); }
+/** 상점에서 고른 칸을 지우거나 복사한다 */
+function cutAct(o) {
+  const r = G.run, { how } = D.cut; if (o === 'back') { D.cut = null; sound.play('pick'); return; } const c = r.boards[o[0]][o[1]]; if (!R.editCell(r, how, ...o)) return;
+  D.cut = null; sound.play(how === 'drop' ? 'hit' : 'heal'); say(`${R.nameOf(c)} 칸을 ${how === 'drop' ? '지웠습니다' : '복사했습니다'}. 이제 ${r.boards[o[0]].length}칸입니다`); persist();
+}
 
 function onKey(k) {
   const w = where();
   if (k === 'Escape') { if (w === 'traits' || w === 'settings') G.view = 'title'; else if (G.view === 'run') toLobby(); return; }
   if (w === 'title') { if (k === ' ' || k === 'Enter') { if (G.run) enterRun(); else newRun(); } return; }
   if (G.view !== 'run' || S.drag.it || S.T.drag) return; if (ended()) { if (k === 'Enter') toLobby(); return; }
-  if (k === 'f' || k === 'ㄹ') cycleSpeed(); else if (k === 'p' || k === 'ㅔ') G.paused = !G.paused; else if (w === 'tile' && G.run.offer[Number(k) - 1]) S.T.at = Number(k) - 1; else if (k === 'Enter' || k === ' ') { if (w === 'place' && !throwing()) startWave(); else if (w === 'shop') shopAct('leave'); }
+  if (k === 'f' || k === 'ㄹ') cycleSpeed(); else if (k === 'p' || k === 'ㅔ') G.paused = !G.paused; else if (w === 'tile' && G.run.offer[Number(k) - 1]) S.T.at = Number(k) - 1; else if (k === 'Enter' || k === ' ') { if (w === 'place' && !throwing()) startWave(); else if (w === 'shop') { if (D.cut) cutAct('back'); else shopAct('leave'); } }
 }
 function cycleSpeed() { save.speed = save.speed === 1 ? 2 : save.speed === 2 ? 4 : 1; keep(); }
 
@@ -173,12 +178,13 @@ function drawRun() {
   // 바탕을 어둡게 하는 화면을 먼저 그리고 그 위에 위쪽 줄을 얹는다
   if (throwing()) { if (S.drawDarts(r, G.t)) { sound.play('leap'); persist(); } } else if (r.phase === 'place') { const held = S.drag.it; o = S.drawPlace(r, G.t); if (o) startWave(); else if (held && !S.drag.it) { sound.play('pick'); persist(); } }
   else if (r.phase === 'tile') { o = S.drawTiles(r, G.t); if (o) tileAct(o); }
+  else if (r.phase === 'shop' && D.cut) { o = S.drawCut(r, G.t); if (o) cutAct(o); }
   else if (r.phase === 'shop') { drawMerchant(ctx, 584, 300, { walk: null, t: G.t }); o = S.drawShop(r); if (o !== null) shopAct(o); }
   else if (G.battle) S.drawMeter(G.battle);
   if (topBar()) return;
   if (G.call > 0 && G.battle) { const T = NODES[R.typeOf(r)], a = Math.min(1, G.call * 2, (1.6 - G.call) * 6); ctx.globalAlpha = 0.55 * a; rect(0, 102, W, 44, C.ink); ctx.globalAlpha = a; text(`${R.roundOf(r)}라운드${T.name === '전투' ? '' : ` · ${T.name}`}`, MID, 110, { align: 'center', scale: 2, size: 14, color: T.color }); ctx.globalAlpha = 1; }
   if (G.battle?.over) text(G.battle.over.win ? '승리!' : '패배...', MID, 116, { align: 'center', scale: 2, size: 14, color: G.battle.over.win ? C.gold : C.bad }); else if (G.paused) text('멈춤', MID, 116, { align: 'center', scale: 2, size: 14, color: C.gold });
-  if (G.noteT > 0 && G.note) { ctx.globalAlpha = Math.min(1, G.noteT * 3); const n = ui.wide(G.note) + 20, x = throwing() || r.phase === 'tile' ? 142 : MID, y = x === MID ? 160 : 201; panel(x - n / 2, y, n, 18, { edge: C.gold, alpha: ctx.globalAlpha }); text(G.note, x, y + 4, { align: 'center' }); ctx.globalAlpha = 1; }
+  if (G.noteT > 0 && G.note) { ctx.globalAlpha = Math.min(1, G.noteT * 3); const n = ui.wide(G.note) + 20, x = throwing() || r.phase === 'tile' ? 142 : MID, y = r.phase === 'shop' ? 324 : x === MID ? 160 : 201; panel(x - n / 2, y, n, 18, { edge: C.gold, alpha: ctx.globalAlpha }); text(G.note, x, y + 4, { align: 'center' }); ctx.globalAlpha = 1; }
 }
 function drawOverlay() {
   ui.begin();

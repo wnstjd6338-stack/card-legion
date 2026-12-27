@@ -109,7 +109,7 @@ export const CYCLE = ['fight', 'fight', 'fight', 'elite', 'fight', 'fight', 'fig
 export const SHOP_EVERY = 5;
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..60. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.565, grow: 1.059, elite: 0.6, boss: 0.45, many: 2.4 };
+export const TUNE = { base: 0.57, grow: 1.06, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */
@@ -133,9 +133,10 @@ export const TRAITS = {
 export const SOULS = { elite: 1, boss: 3 };
 
 export const RULES = {
-  hearts: 3, darts: { unit: 3, trap: 2 }, x2: 0.1, x3: 0.05, spread: 0.2, up: 0.1,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, spread = 겨눠 던질 때 흩어지는 반지름 (판의 반지름이 1), up = 같은 타일을 겹칠 때마다 오르는 능력치
+  hearts: 3, darts: { unit: 3, trap: 2 }, x2: 0.1, x3: 0.05, up: 0.1,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
   tiles: 3, trapTile: 0.3, luckCap: 0.5, enrageAt: 60,                      // trapTile = 제시되는 타일이 함정일 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
   gold: { fight: 12, elite: 22, boss: 45, round: 0.4 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율
+  edit: { drop: 50, copy: 100 }, cells: [5, 15],                            // 상점에서 다트판의 칸을 지우는 값과 복사하는 값, 한 판에 남길 수 있는 칸 수의 범위
   trap: { uses: 3, wait: 1.5, touch: 21 },                                  // 함정을 쓸 수 있는 횟수, 다시 준비되는 시간, 밟히는 거리
 };
