@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>동작 모음</title>
+<style>body{margin:0;background:#cfd3c4}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// 동작 점검표: motion.html?set=hero|foe|boss
+import { portrait } from './game/art.js';
+const set = new URLSearchParams(location.search).get('set') ?? 'hero', cv = document.getElementById('c'), cx = cv.getContext('2d');
+const kinds = { hero: ['shield', 'archer', 'mage', 'assassin'], foe: ['goblin', 'bones', 'shaman', 'orc', 'knight'], boss: ['ogre', 'demon'] }[set], boss = set === 'boss';
+const S = boss ? 1 : 2, cw = boss ? 200 : 120, ch = boss ? 170 : 128;
+const col = [{ t: 0 }, { t: 0.7 }, ...[0, 0.25, 0.5, 0.75].map((w) => ({ walk: w + 0.01 })), ...[0.05, 0.2, 0.4, 0.5, 0.7, 0.9].map((swing) => ({ swing })), ...[0.2, 0.5, 1].map((down) => ({ down }))];
+const per = boss ? 8 : 15; cv.width = per * cw; cv.height = kinds.length * ch * Math.ceil(col.length / per);
+kinds.forEach((k, r) => col.forEach((o, i) => { const x = (i % per) * cw, y = (r * Math.ceil(col.length / per) + Math.floor(i / per)) * ch; cx.strokeStyle = '#b4b8a8'; cx.strokeRect(x, y, cw, ch); portrait(cx, k, r % 4, x + cw / 2 - (boss ? 0 : 8), y + ch - 12, S, { ...o, rage: i === 1 }); }));
+</script></html>
