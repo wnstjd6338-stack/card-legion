@@ -1,5 +1,5 @@
 // 640x360 픽셀 UI: 한글을 픽셀로 찍는 글자, 패널, 버튼, 카드, 아이콘. 게임 화면 위에 겹친 2D 캔버스에 그린다.
-import { GRADES, GRADE_COLORS, UNITS, GEAR, DEBUFFS, GRADE_MUL } from './data.js';
+import { UNITS, TRAPS } from './data.js';
 import { portrait } from './art.js';
 
 export const W = 640, H = 360;
@@ -150,21 +150,21 @@ export function plaque(label, id, x, y, w, h, o = {}) {
   text(label, x + w / 2 + (o.main ? (o.sub ? -6 : 12) : o.sub ? -8 : 4), cy - 7, { align: 'center', size: o.main ? 14 : 12, bold: o.main, color: over ? '#fffbe8' : '#fff0d0' }); if (o.sub) { text(o.sub, x + w - 18, cy - 5, { size: 11, align: 'right', color: '#90d0fc' }); }
   return over && ptr.click;
 }let tips = [];
-/** stats = [지금 능력치, 장비와 강화를 뺀 능력치]: 있으면 제목 아래에 막대로 보여준다 */
+/** stats = [바뀐 뒤의 능력치, 바뀌기 전의 능력치]: 있으면 제목 아래에 막대로 보여준다 */
 export const tip = (title, body, x, y, color = C.gold, stats = null) => tips.push({ title, body, x, y, color, stats });
-/** 능력치 막대. of = 막대가 차는 정도(0..1). 공격력과 속도는 차이가 커서 제곱근으로 줄인다 */
+/** 능력치 막대. of = 막대가 차는 정도(0..1). 차이가 커서 제곱근으로 줄인다 */
 const STATS = [
-  ['공격력', '#f07050', (s) => Math.sqrt(s.atk / 700), (s) => String(Math.round(s.atk))], ['속도', '#f0c050', (s) => Math.sqrt(s.as / 10), (s) => `${s.as.toFixed(1)}/초`],
-  ['사거리', '#78c0f0', (s) => s.range / 460, (s) => (s.range > 380 ? '전장' : s.range > 220 ? '길다' : s.range > 170 ? '보통' : '짧다')], ['범위', '#c890f0', (s) => (s.splash ?? 0) / 90, (s) => (!s.splash ? '단일' : s.splash > 70 ? '광역' : s.splash > 40 ? '넓다' : '좁다')],
+  ['체력', '#74c850', (s) => Math.sqrt(s.hp / 2500), (s) => String(Math.round(s.hp))], ['공격력', '#f07050', (s) => Math.sqrt(s.atk / 500), (s) => String(Math.round(s.atk))], ['속도', '#f0c050', (s) => Math.sqrt(s.as / 5), (s) => `${s.as.toFixed(1)}/초`],
+  ['사거리', '#78c0f0', (s) => Math.sqrt(s.range / 460), (s) => (s.range > 380 ? '전장' : s.range > 220 ? '길다' : s.range > 60 ? '보통' : '근접')],
 ];
 export const BAR_H = 12;
-/** 능력치 네 줄을 막대로. 강화와 유물로 늘어난 몫은 초록으로 이어 붙인다 */
+/** 능력치 네 줄을 막대로. 늘어난 몫은 초록으로, 줄어든 몫은 붉게 보인다 */
 export function bars(s, base, x, y, w) {
-  const bx = x + 38, bw = w - 38 - 32;
+  const bx = x + 38, bw = w - 38 - 36;
   STATS.forEach(([name, col, of, say], i) => {
     const yy = y + i * BAR_H, full = Math.round(Math.min(1, of(s)) * (bw - 2)), own = base ? Math.min(full, Math.round(Math.min(1, of(base)) * (bw - 2))) : full;
     text(name, x, yy, { size: 11, color: C.dim }); rect(bx, yy + 2, bw, 8, C.ink); rect(bx + 1, yy + 3, bw - 2, 6, '#3a3148'); rect(bx + 1, yy + 3, own, 6, col); rect(bx + 1, yy + 3, own, 2, tone(col, 0.35));
-    if (full > own) { rect(bx + 1 + own, yy + 3, full - own, 6, C.good); rect(bx + 1 + own, yy + 3, full - own, 2, tone(C.good, 0.4)); } for (let k = 1; k < 5; k++) rect(bx + 1 + Math.round(((bw - 2) * k) / 5), yy + 3, 1, 6, C.ink);
+    const was = base ? Math.round(Math.min(1, of(base)) * (bw - 2)) : full; if (was > full) rect(bx + 1 + full, yy + 3, was - full, 6, '#84303c'); if (full > own) { rect(bx + 1 + own, yy + 3, full - own, 6, C.good); rect(bx + 1 + own, yy + 3, full - own, 2, tone(C.good, 0.4)); } for (let k = 1; k < 5; k++) rect(bx + 1 + Math.round(((bw - 2) * k) / 5), yy + 3, 1, 6, C.ink);
     text(say(s), x + w, yy, { size: 11, align: 'right' });
   });
 }
@@ -185,42 +185,28 @@ export const point = (keep) => { hot.push(true); if (ptr.click && !keep) ptr.use
 
 // ---- 아이콘 (14x14) ----------------------------------------------------------------------------------------------
 const I = {
-  pin: (p) => { for (const [x, c] of [[1, '#f0c050'], [7, '#e078f0']]) { p(x, 2, 6, 3, c); p(x + 1, 5, 4, 3, c); p(x + 2, 8, 2, 3, c); p(x, 2, 6, 1, '#fff4e8'); } },
-  starter: (p) => { p(1, 6, 12, 7, '#58a0e0'); p(1, 11, 12, 2, '#2c5c98'); p(0, 4, 14, 3, '#90d0fc'); p(6, 4, 2, 9, '#f0c050'); p(3, 1, 3, 3, '#f0c050'); p(8, 1, 3, 3, '#f0c050'); p(4, 2, 1, 1, '#a86c18'); p(9, 2, 1, 1, '#a86c18'); },
-  glitch: (p, l) => { p(4, 1, 6, 12, '#98a8bc'); p(1, 4, 12, 6, '#98a8bc'); p(2, 2, 10, 10, '#98a8bc'); p(4, 4, 6, 6, C.ink); l(8, 0, 5, 6, '#fce078', 2); l(5, 6, 9, 7, '#fce078', 1); l(9, 7, 5, 13, '#fce078', 1); },
-  crown: (p) => { p(2, 9, 10, 3, '#b07020'); p(2, 5, 2, 5, '#f0c050'); p(6, 3, 2, 7, '#f0c050'); p(10, 5, 2, 5, '#f0c050'); p(4, 7, 6, 3, '#f0c050'); p(6, 9, 2, 2, '#e04050'); p(2, 4, 2, 1, '#fff0b0'); p(6, 2, 2, 1, '#fff0b0'); p(10, 4, 2, 1, '#fff0b0'); },
-  piggy: (p) => { p(2, 4, 9, 6, '#f0a0a0'); p(10, 5, 3, 3, '#f0a0a0'); p(12, 6, 1, 1, '#a05060'); p(3, 10, 2, 2, '#c87078'); p(8, 10, 2, 2, '#c87078'); p(9, 5, 1, 1, '#14101c'); p(8, 3, 2, 1, '#c87078'); p(5, 1, 2, 3, '#f0c050'); p(2, 9, 9, 1, '#c87078'); },
   gear: (p) => { p(6, 0, 2, 14, '#c0c8d4'); p(0, 6, 14, 2, '#c0c8d4'); p(2, 2, 2, 2, '#c0c8d4'); p(10, 2, 2, 2, '#98a4b4'); p(2, 10, 2, 2, '#98a4b4'); p(10, 10, 2, 2, '#98a4b4'); p(3, 3, 8, 8, '#c0c8d4'); p(3, 9, 8, 2, '#98a4b4'); p(5, 5, 4, 4, '#14101c'); p(4, 3, 4, 1, '#ffffff'); },
   soul: (p) => { p(6, 0, 2, 2, '#c0f0ff'); p(4, 2, 6, 2, '#90d8fc'); p(2, 4, 10, 4, '#58a8e8'); p(4, 8, 6, 3, '#3c78c0'); p(6, 11, 2, 2, '#2c5894'); p(4, 4, 2, 3, '#e0f8ff'); },
   again: (p, l) => { l(3, 3, 9, 3, '#8cd868', 2); l(10, 4, 10, 8, '#8cd868', 2); l(3, 10, 9, 10, '#5ca048', 2); l(2, 6, 2, 10, '#5ca048', 2); l(2, 1, 2, 5, '#8cd868', 1); l(1, 3, 4, 1, '#8cd868', 1); },
-  count: (p, l) => { for (const [x, y, c] of [[4, 3, '#8cb868'], [9, 3, '#7cacdc'], [6, 5, '#f0c8a0']]) { p(x - 1, y, 3, 3, c); p(x - 2, y + 3, 5, 5, c); } },
-  atk: (p, l) => { l(3, 11, 11, 3, '#b8c4d0', 2); l(3, 7, 7, 11, '#f0c050', 1); p(2, 11, 2, 2, '#8c6038'); },
+  atk: (p, l) => { l(4, 9, 11, 2, '#d4dee8', 2); l(5, 10, 12, 3, '#98a8b8', 1); l(2, 7, 6, 11, '#f0c050', 2); p(1, 11, 2, 2, '#8c6038'); p(12, 1, 1, 1, '#ffffff'); },
   as: (p, l) => { l(2, 4, 6, 7, '#f0c050', 2); l(6, 7, 2, 10, '#f0c050', 2); l(7, 4, 11, 7, '#fce078', 2); l(11, 7, 7, 10, '#fce078', 2); },
   hp: (p) => { p(2, 4, 4, 4, '#e85048'); p(7, 4, 4, 4, '#e85048'); p(3, 3, 2, 1, '#f08070'); p(8, 3, 2, 1, '#e85048'); p(3, 7, 7, 2, '#e85048'); p(4, 9, 5, 1, '#c83c34'); p(5, 10, 3, 1, '#c83c34'); p(6, 11, 1, 1, '#841c24'); },
-  crit: (p) => { p(4, 3, 6, 1, '#f0ead4'); p(2, 4, 10, 6, '#f0ead4'); p(1, 6, 12, 2, '#f0ead4'); p(4, 10, 6, 1, '#c8c0a8'); p(5, 4, 4, 6, '#f0a030'); p(6, 5, 2, 4, C.ink); p(6, 5, 1, 1, '#ffffff'); },
-  range: (p, l) => { l(2, 11, 6, 7, '#c09058', 2); l(6, 7, 9, 4, '#e0b070', 3); p(9, 1, 4, 4, '#a8d8fc'); p(10, 2, 1, 1, '#ffffff'); p(1, 11, 3, 2, '#8c6038'); },
-  giant: (p) => { p(3, 5, 8, 6, '#f0a0b0'); p(1, 1, 2, 5, '#f0ead4'); p(11, 1, 2, 5, '#f0ead4'); p(4, 7, 2, 2, C.ink); p(8, 7, 2, 2, C.ink); p(6, 0, 2, 8, '#d4dce4'); p(6, 7, 2, 2, '#e85048'); p(4, 1, 6, 1, '#f0c050'); p(5, 11, 4, 1, '#c87078'); },
-  jolt: (p, l) => { p(2, 1, 10, 5, '#c0c8d4'); p(2, 4, 10, 2, '#8c98a8'); p(3, 2, 3, 1, '#ffffff'); p(6, 6, 2, 7, '#8c6038'); l(10, 7, 9, 9, '#fce078', 1); l(9, 9, 11, 9, '#fce078', 1); l(11, 9, 10, 12, '#fce078', 1); },
-  chill: (p, l) => { l(2, 1, 6, 7, '#d4dce4', 1); l(11, 1, 7, 7, '#d4dce4', 1); p(5, 7, 4, 5, '#a8d8fc'); p(4, 8, 6, 3, '#78c0f0'); p(6, 8, 1, 2, '#ffffff'); p(6, 12, 2, 1, '#5aa0d8'); },
-  aura: (p) => { p(2, 1, 1, 12, '#c09058'); p(3, 1, 9, 6, '#f0c050'); p(3, 5, 9, 2, '#d09030'); p(10, 3, 2, 2, C.ink); p(6, 2, 2, 4, '#c83c34'); p(5, 3, 4, 2, '#c83c34'); p(1, 1, 3, 1, '#fff0b0'); },
-  drum: (p, l) => { p(2, 4, 10, 2, '#f0ead4'); p(2, 6, 10, 5, '#c84838'); p(3, 11, 8, 1, '#8c2c24'); p(4, 6, 1, 5, '#f0c050'); p(9, 6, 1, 5, '#f0c050'); l(1, 1, 5, 4, '#e0b070', 1); l(12, 1, 8, 4, '#e0b070', 1); },
-  luck: (p) => { p(5, 1, 4, 2, '#c8a060'); p(5, 3, 4, 1, '#e85048'); p(3, 4, 8, 7, '#c8a060'); p(2, 6, 10, 5, '#c8a060'); p(3, 11, 8, 1, '#8c6838'); p(6, 6, 2, 4, '#f0c050'); p(5, 7, 4, 2, '#f0c050'); },
-  bolt: (p, l) => { l(8, 1, 4, 6, '#a8d8fc', 2); l(4, 6, 9, 7, '#a8d8fc', 2); l(9, 7, 5, 12, '#78c0f0', 2); },
-  execute: (p) => { p(3, 2, 8, 6, '#f0ead4'); p(4, 8, 6, 3, '#c8c0a8'); p(4, 4, 2, 2, '#c83c34'); p(8, 4, 2, 2, '#c83c34'); p(5, 9, 1, 2, C.ink); p(8, 9, 1, 2, C.ink); },
   ward: (p) => { p(4, 1, 6, 1, '#a8d8fc'); p(2, 3, 1, 7, '#a8d8fc'); p(11, 3, 1, 7, '#a8d8fc'); p(3, 2, 1, 1, '#a8d8fc'); p(10, 2, 1, 1, '#a8d8fc'); p(4, 11, 6, 1, '#78c0f0'); p(3, 10, 1, 1, '#78c0f0'); p(10, 10, 1, 1, '#78c0f0'); p(6, 4, 2, 5, '#e0f0fc'); p(5, 5, 4, 2, '#e0f0fc'); },
   echo: (p, l) => { l(2, 10, 8, 4, '#705888', 2); l(4, 11, 10, 5, '#a878d0', 2); l(6, 12, 12, 6, '#e0c0fc', 2); },
   grail: (p) => { p(3, 2, 8, 2, '#c83c34'); p(3, 3, 8, 4, '#dca030'); p(4, 7, 6, 1, '#dca030'); p(6, 8, 2, 3, '#9c6418'); p(4, 11, 6, 1, '#fce078'); },
-  hourglass: (p) => { p(3, 1, 8, 1, '#c09058'); p(3, 12, 8, 1, '#c09058'); p(4, 2, 6, 3, '#a8d8fc'); p(5, 5, 4, 1, '#78c0f0'); p(6, 6, 2, 2, '#e0f0fc'); p(5, 8, 4, 1, '#78c0f0'); p(4, 9, 6, 3, '#e0f0fc'); },
-  heart: (p) => I.hp(p),
-  freeze: (p, l) => { l(7, 1, 7, 12, '#a8d8fc', 1); l(2, 4, 12, 9, '#a8d8fc', 1); l(12, 4, 2, 9, '#a8d8fc', 1); p(6, 6, 3, 2, '#ffffff'); },
-  slow: (p) => { p(3, 7, 7, 4, '#90a4e0'); p(4, 5, 5, 2, '#90a4e0'); p(5, 6, 3, 3, '#5c6cac'); p(1, 11, 12, 1, '#c8d4f8'); p(10, 6, 2, 5, '#c8d4f8'); p(11, 4, 1, 2, '#c8d4f8'); },
-  poison: (p) => { p(6, 1, 2, 3, '#a4e060'); p(4, 4, 6, 3, '#a4e060'); p(3, 7, 8, 4, '#74b038'); p(4, 11, 6, 1, '#4c7c20'); p(5, 7, 1, 2, '#e0fcb0'); p(8, 9, 1, 1, '#e0fcb0'); },
-  vuln: (p, l) => { p(3, 2, 8, 6, '#c870a0'); p(4, 8, 6, 2, '#c870a0'); p(6, 10, 2, 2, '#c870a0'); l(8, 2, 5, 6, C.ink, 1); l(5, 6, 8, 11, C.ink, 1); },
+  dart: (p, l) => { l(2, 11, 8, 5, '#e8eef4', 1); l(4, 8, 7, 5, '#c89c50', 3); p(8, 3, 4, 3, '#e04a40'); p(8, 1, 2, 4, '#f07060'); p(9, 4, 4, 2, '#a83028'); p(1, 12, 1, 1, '#ffffff'); },
+  trapdart: (p, l) => { l(2, 11, 8, 5, '#e8eef4', 1); l(4, 8, 7, 5, '#80888c', 3); p(8, 3, 4, 3, '#58b060'); p(8, 1, 2, 4, '#8cd868'); p(9, 4, 4, 2, '#34783c'); p(8, 10, 5, 2, '#98a4b4'); for (const x of [8, 10, 12]) p(x, 8, 1, 2, '#e0e8f0'); },
+  shield: (p) => { p(2, 1, 10, 7, '#f0c050'); p(3, 8, 8, 2, '#f0c050'); p(4, 10, 6, 1, '#d09030'); p(5, 11, 4, 1, '#d09030'); p(6, 12, 2, 1, '#d09030'); p(3, 2, 4, 6, '#90c4f8'); p(7, 2, 4, 6, '#5088d0'); p(4, 8, 3, 2, '#90c4f8'); p(7, 8, 3, 2, '#5088d0'); p(6, 3, 2, 6, '#ffffff'); p(4, 5, 6, 2, '#ffffff'); },
+  luck: (p) => { for (const [x, y] of [[2, 1], [7, 1], [2, 6], [7, 6]]) { p(x, y + 1, 5, 3, '#58b848'); p(x + 1, y, 3, 5, '#58b848'); p(x + 1, y + 1, 2, 1, '#b4f088'); } p(6, 5, 2, 2, '#34783c'); p(7, 10, 1, 2, '#34783c'); p(8, 11, 2, 2, '#34783c'); },
+  offer: (p) => { p(1, 5, 12, 8, '#a87444'); p(1, 5, 12, 2, '#c8945c'); p(1, 11, 12, 2, '#74502c'); p(2, 1, 4, 4, '#5aa8f0'); p(8, 1, 4, 4, '#b878f0'); p(5, 3, 4, 4, '#f0c050'); p(2, 1, 4, 1, '#c0e0ff'); p(8, 1, 4, 1, '#e8d0ff'); p(5, 3, 4, 1, '#fff0b0'); p(6, 8, 2, 3, '#f0c050'); },
+  spike: (p) => { p(1, 10, 12, 3, '#74502c'); p(1, 10, 12, 1, '#a87444'); for (const [x, h] of [[2, 6], [6, 8], [10, 6]]) { p(x, 10 - h, 1, h, '#ffffff'); p(x + 1, 11 - h, 1, h - 1, '#98a4b4'); p(x - 1, 8, 1, 2, '#c0c8d4'); } },
+  fire: (p) => { p(6, 0, 2, 3, '#f07040'); p(4, 3, 6, 3, '#f07040'); p(2, 5, 10, 6, '#e05028'); p(3, 11, 8, 2, '#b83034'); p(5, 6, 4, 6, '#f8b048'); p(6, 8, 2, 4, '#fff0b0'); p(10, 3, 1, 2, '#f8b048'); p(3, 3, 1, 1, '#f8b048'); },
+  ice: (p, l) => { l(7, 1, 7, 12, '#e0f0fc', 1); l(2, 4, 12, 9, '#a8d8fc', 1); l(12, 4, 2, 9, '#a8d8fc', 1); p(6, 6, 3, 2, '#ffffff'); p(5, 2, 1, 1, '#a8d8fc'); p(9, 2, 1, 1, '#a8d8fc'); p(5, 11, 1, 1, '#a8d8fc'); p(9, 11, 1, 1, '#a8d8fc'); },
+  tar: (p) => { p(2, 7, 10, 5, '#3c2c20'); p(1, 8, 12, 3, '#3c2c20'); p(3, 7, 6, 1, '#8c6c48'); p(4, 3, 2, 5, '#3c2c20'); p(9, 5, 2, 3, '#3c2c20'); p(4, 3, 1, 2, '#8c6c48'); p(3, 9, 2, 1, '#c8a468'); p(8, 10, 3, 1, '#5c4430'); },
+  curse: (p) => { p(4, 1, 6, 1, '#d49cfc'); p(4, 12, 6, 1, '#d49cfc'); p(1, 4, 1, 6, '#d49cfc'); p(12, 4, 1, 6, '#d49cfc'); p(2, 2, 2, 2, '#d49cfc'); p(10, 2, 2, 2, '#d49cfc'); p(2, 10, 2, 2, '#d49cfc'); p(10, 10, 2, 2, '#d49cfc'); p(4, 4, 6, 4, '#f0ead4'); p(5, 8, 4, 2, '#f0ead4'); p(5, 5, 1, 2, '#481c74'); p(8, 5, 1, 2, '#481c74'); },
   gold: (p) => { p(4, 2, 6, 10, '#f0c050'); p(3, 3, 8, 8, '#f0c050'); p(4, 3, 2, 7, '#fce48c'); p(6, 5, 2, 4, '#a86c18'); },
   fight: (p, l) => { l(2, 2, 10, 10, '#d4dce4', 1); l(3, 2, 11, 10, '#98a8b8', 1); l(11, 2, 3, 10, '#d4dce4', 1); p(1, 10, 3, 3, '#8c6038'); p(10, 10, 3, 3, '#8c6038'); },
   elite: (p) => { p(3, 3, 8, 6, '#f07060'); p(1, 1, 2, 4, '#f0ead4'); p(11, 1, 2, 4, '#f0ead4'); p(4, 9, 6, 3, '#c04038'); p(4, 5, 2, 2, C.ink); p(8, 5, 2, 2, C.ink); },
-  shop: (p) => { p(5, 1, 4, 2, '#8c6038'); p(4, 3, 6, 2, '#c09058'); p(2, 5, 10, 7, '#c09058'); p(2, 10, 10, 2, '#8c6038'); p(6, 6, 2, 4, '#f0c050'); },
-  rest: (p) => { p(6, 1, 2, 2, '#fce078'); p(5, 3, 4, 3, '#f0a040'); p(4, 5, 6, 4, '#f07040'); p(6, 6, 2, 3, '#fce078'); p(2, 10, 10, 2, '#8c6038'); },
   boss: (p) => { p(2, 3, 10, 7, '#e04050'); p(1, 0, 2, 4, '#f0ead4'); p(11, 0, 2, 4, '#f0ead4'); p(3, 1, 8, 2, '#f0c050'); p(3, 5, 3, 2, '#fce078'); p(8, 5, 3, 2, '#fce078'); p(4, 10, 6, 2, '#a02838'); p(5, 9, 1, 2, '#f0ead4'); p(8, 9, 1, 2, '#f0ead4'); },
 };
 export function icon(id, x, y, s = 1) {
@@ -230,23 +216,12 @@ export function icon(id, x, y, s = 1) {
 }
 
 // ---- 카드 ------------------------------------------------------------------------------------------------------
-export const infoOf = (c) => (c.t === 'unit' ? UNITS[c.id] : c.t === 'gear' ? GEAR[c.id] : DEBUFFS[c.id]);
-/** 유닛 초상 또는 효과 아이콘을 w x h 칸에 그린다 */
+export const infoOf = (c) => (c.t === 'unit' ? UNITS[c.id] : TRAPS[c.id]);
+/** 유닛 초상 또는 함정 아이콘을 w x h 칸에 그린다 */
 export function thumb(c, x, y, w, h, o = {}) {
   const s = o.scale ?? 1;
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   if (c.t === 'unit') portrait(ctx, c.job ?? c.id, c.g, x + w / 2 - 2 * s, y + h - 1 + (h < 44 * s ? Math.min(8, 44 * s - h) : 0), s, { swing: o.swing ?? -1 });
-  else { const k = Math.max(1, Math.floor(Math.min(w, h) / 15)); rect(x + (w - 14 * k) / 2 - 2, y + (h - 14 * k) / 2 - 2, 14 * k + 4, 14 * k + 4, infoOf(c).color); icon(c.id, Math.round(x + (w - 14 * k) / 2), Math.round(y + (h - 14 * k) / 2), k); }
+  else { const k = Math.max(1, Math.floor(Math.min(w, h) / 15)); rect(x + (w - 14 * k) / 2 - 2, y + (h - 14 * k) / 2 - 2, 14 * k + 4, 14 * k + 4, tone(infoOf(c).color, -0.5)); icon(c.id, Math.round(x + (w - 14 * k) / 2), Math.round(y + (h - 14 * k) / 2), k); }
   ctx.restore();
-}
-export const CARD_W = 140;
-/** 전직 카드. s = 그 직업이 되었을 때의 능력치, base = 강화를 뺀 능력치, into = 이 직업으로 만들 수 있는 6성 */
-export function jobCard(id, J, s, base, into, from, x, y, key, t) {
-  const h = 232, over = inside(x, y - 3, CARD_W, h + 6) && (!touch || ptr.held), col = '#f07050', yy = Math.round(y - (over ? 3 : 0)); if (over) point();
-  panel(x, yy, CARD_W, h, { fill: over ? '#4a2834' : '#2c2030', edge: col, alpha: 1, glow: over }); rect(x + 11, yy + 3, CARD_W - 22, 17, '#8c3038'); rect(x + 11, yy + 3, CARD_W - 22, 7, '#b04048'); rect(x + 11, yy + 20, CARD_W - 22, 1, C.ink);
-  text(J.name, x + CARD_W / 2, yy + 6, { align: 'center', color: '#fff0d8' }); if (!touch) text(key, x + CARD_W - 14, yy + 6, { size: 11, align: 'right', color: '#f0b0a8' });
-  well(x + 7, yy + 24, CARD_W - 14, 74, col); thumb({ t: 'unit', id: from, job: id, g: 4 }, x + 7, yy + 24, CARD_W - 14, 73, { scale: 1.5, swing: over ? (t * 1.3) % 1 : -1 });
-  wrap(J.desc, CARD_W - 18, 11).slice(0, 4).forEach((l, i) => text(l, x + CARD_W / 2, yy + 104 + i * 13, { size: 11, align: 'center' }));
-  rect(x + 14, yy + 157, CARD_W - 28, 1, tone(col, -0.5)); bars(s, base, x + 9, yy + 161, CARD_W - 18); into.forEach((n, i) => text(`${i ? '' : '6성 재료: '}${n}`, x + CARD_W / 2, yy + 213 - (into.length - 1) * 4 + i * 11, { size: 11, align: 'center', color: GRADE_COLORS[5] }));
-  return over && ptr.click;
 }

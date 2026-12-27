@@ -2,7 +2,6 @@
 import { blockoutScene, buildPalette, registerPalette, hexToLinear, withUrlEnv, bakeScene, shapeOf, formOf, materialOf, paintSurface } from '../engine/pixelcore.js';
 import { RAMPS, GROUND } from './art.js';
 import PLANS from './plans.js';
-import { arena, COLORS } from './arena.js';
 
 const SIZE = [640, 360];
 /** 바닥의 작은 것들: 풀포기와 꽃, 깨진 돌, 타일의 금 */
@@ -28,13 +27,13 @@ function detail(i) {
 
 const made = [];
 /** 한 막의 배경 (처음 부를 때 굽고 보관한다) */
-export function act(i, field = false) {
-  const key = field ? i + 3 : i; if (made[key]) return made[key];                                 // field = 위에서 본 전장, 아니면 대기화면의 풍경
+export function act(i) {
+  if (made[i]) return made[i];
   const plan = PLANS[i];
-  const B = blockoutScene(plan, { view: SIZE, figures: false, quiet: false, paint: { shapeOf, formOf, materialOf, paintSurface } }), name = `act${key}`;
-  registerPalette(name, buildPalette({ colors: field ? COLORS[i] : B.colors, ramps: [...RAMPS, [GROUND.of[key]]], merge: 0.012 }));
+  const B = blockoutScene(plan, { view: SIZE, figures: false, quiet: false, paint: { shapeOf, formOf, materialOf, paintSurface } }), name = `act${i}`;
+  registerPalette(name, buildPalette({ colors: B.colors, ramps: [...RAMPS, [GROUND.of[i]]], merge: 0.012 }));
   const env = withUrlEnv(B.stack.apply({ ...B.env, palette: name, areas: [], bloom: { halo: 0 }, lights: { dither: 0.02 } }));
-  const lights = field ? [] : B.lamps.map((l) => ({ ...l, color: hexToLinear(l.color), kind: 'point', soft: true, intensity: 0.55 }));
-  return (made[key] = { B, env, lights, palette: name, baked: bakeScene({ layers: B.stack.layers, stages: [...B.stages, field ? arena(i) : detail(i)], view: SIZE, size: B.size, seed: B.seed }) });
+  const lights = B.lamps.map((l) => ({ ...l, color: hexToLinear(l.color), kind: 'point', soft: true, intensity: 0.55 }));
+  return (made[i] = { B, env, lights, palette: name, baked: bakeScene({ layers: B.stack.layers, stages: [...B.stages, detail(i)], view: SIZE, size: B.size, seed: B.seed }) });
 }
 export const FIRST = () => act(0);

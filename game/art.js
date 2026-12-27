@@ -5,7 +5,7 @@ import { lord, D, FEET, MID } from './demon.js';
 import { materialId } from '../engine/pixelcore.js';
 
 export const CELL = 2;
-/** 전장에 서는 캐릭터의 크기 배율. 카드와 돌림판의 그림은 1배 */
+/** 전장에 서는 캐릭터의 크기 배율. 카드의 그림은 1배 */
 export const SMALL = 0.6;
 /** 캐릭터는 배경 조명에 물들지 않고 그린 색 그대로 보인다 */
 const FLAT = materialId({ unlit: true });
@@ -717,7 +717,7 @@ function frame(kind, g, mode, n, rage) {
 }
 
 /** 발밑 그림자 색: 배경마다 다르다 */
-export const GROUND = { shade: 0x5c5a34, of: [0x5c5a34, 0x4c3034, 0x2e2444, 0x4c6034, 0x5c4448, 0x2a2040] };
+export const GROUND = { shade: 0x5c5a34, of: [0x5c5a34, 0x4c3034, 0x2e2444] };
 /** 그림에 쓰는 모든 색: 배경 팔레트에 그대로 넣는다 */
 export const RAMPS = (() => {
   const s = new Set([INK, 0x1e1234, 0xf4f0e0, 0xd4dee8, 0xfff4e8]), add = (P) => { for (const v of Object.values(P)) if (typeof v === 'string') s.add(num(v)); };

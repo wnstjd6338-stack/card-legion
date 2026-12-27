@@ -36,13 +36,13 @@ const shade = (a) => { ctx.globalAlpha = a; rect(0, 0, W, H, C.ink); ctx.globalA
 export function drawLobby(o) {
   shade(0.2);
   text('카드 군단', 150, 40, { size: 15, bold: true, scale: 4, align: 'center', color: C.gold });
-  text('빙빙 도는 60웨이브, 돌아가는 운명', 150, 112, { align: 'center' });
-  const list = [...(o.resume ? [['이어하기', 'fight', o.resume, true, `${o.stage}웨이브`], ['처음부터 시작', 'again', o.start]] : [['게임 시작', 'fight', o.start, true]]), ['특성', 'soul', () => o.open('traits'), false, `영혼석 ${save.souls}`], ['설정', 'gear', () => o.open('settings')]];
+  text('다트 한 발에 걸린 60라운드', 150, 112, { align: 'center' });
+  const list = [...(o.resume ? [['이어하기', 'fight', o.resume, true, `${o.stage}라운드`], ['처음부터 시작', 'again', o.start]] : [['게임 시작', 'fight', o.start, true]]), ['특성', 'soul', () => o.open('traits'), false, `영혼석 ${save.souls}`], ['설정', 'gear', () => o.open('settings')]];
   let y = 136; const end = 136 + list.length * 39;
   for (const cx of [92, 208]) for (let q = 124; q < end; q += 6) { rect(cx - 2, q, 5, 7, C.ink); rect(cx - 1, q + 1, 3, 5, '#a07848'); rect(cx, q + 2, 1, 3, C.ink); rect(cx - 1, q + 1, 1, 3, '#e0b878'); }   // 명패를 매단 사슬
   for (const [label, id, run, main, sub] of list) { const h = main ? 40 : 30; if (ui.plaque(label, id, 50, y, 200, h, { main, sub })) run(); y += h + 9; }
   panel(0, 334, W, 26, { alpha: 0.85 });
-  text(save.best ? `최고 기록 ${save.best} / ${TOTAL} 웨이브${save.clears ? ` · 마왕 격파 ${save.clears}회` : ''}` : '돌림판을 돌려 유닛을 모으고, 합치고, 배치해 마왕을 쓰러뜨리세요', 10, 342, { size: 11, color: C.dim });
+  text(save.best ? `최고 기록 ${save.best} / ${TOTAL} 라운드${save.clears ? ` · 마왕 격파 ${save.clears}회` : ''}` : '다트를 던져 유닛과 함정을 얻고, 다트판을 키워 마왕을 쓰러뜨리세요', 10, 342, { size: 11, color: C.dim });
   if (!canSave) text('이 창에서는 기록이 저장되지 않습니다', W - 10, 342, { size: 11, color: C.bad, align: 'right' });
   for (const u of CAMP) if (ui.inside(u.x - 12, u.y - 30, 24, 32)) ui.tip(UNITS[u.kind].name, UNITS[u.kind].desc, u.x, u.y - 30);
 }
@@ -76,7 +76,7 @@ export function drawTraits(back, sound) {
 }
 
 let sure = 0;
-export function drawSettings(back, sound, t, lesson) {
+export function drawSettings(back, sound, t) {
   frame('설정', () => { sure = 0; back(); });
   const row = (i, name) => { const y = 74 + i * 36; panel(110, y, 420, 30, { fill: '#2a2338', alpha: 1 }); text(name, 124, y + 9); return y + 5; };
   const set = (k, v) => { save[k] = v; keep(); sound.play('pick'); };
@@ -88,7 +88,7 @@ export function drawSettings(back, sound, t, lesson) {
   const toggle = (i, name, k) => { const yy = row(i, name); if (button(save[k] ? '켜짐' : '꺼짐', 426, yy - up, big ? 82 : 68, h, save[k] ? { fill: '#8c4a2c' } : {})) set(k, !save[k]); };
   toggle(2, '화면 흔들림', 'shake'); toggle(3, '피해 숫자 표시', 'nums');
   y = row(4, '전체 화면'); if (button(document.fullscreenElement ? '끄기' : '켜기', 426, y - up, big ? 82 : 68, h, { off: !document.fullscreenEnabled })) ui.later(goFull);
-  y = row(5, '고양이의 튜토리얼'); if (button('다시 보기', 426, y - up, big ? 82 : 68, h)) lesson();
+  toggle(5, '고양이의 도움말', 'guide');
   y = row(6, '기록과 특성 초기화');
   if (sure && t > sure) sure = 0;
   if (button(sure ? '정말 지우기' : '초기화', 406, y - up, big ? 102 : 88, h, sure ? { fill: '#a03030' } : {})) { if (sure) { wipe(); sure = 0; sound.play('lose'); } else sure = t + 4; }
