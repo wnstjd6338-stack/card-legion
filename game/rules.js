@@ -62,11 +62,12 @@ export const dartsOf = (run, t) => RULES.darts[t] + count(run, t === 'unit' ? 'd
 function ready(run) { run.phase = 'dart'; run.units = []; run.traps = []; run.stuck = []; run.last = null; run.left = { unit: dartsOf(run, 'unit'), trap: dartsOf(run, 'trap') }; }
 /** 판의 (x, y) (반지름 1, 가운데 0, 위쪽이 -y)가 몇 번째 칸인가. 0번 칸의 가운데가 맨 위다 */
 export function cellAt(run, t, x, y) { const n = run.boards[t].length; return Math.floor(((Math.atan2(x, -y) / (Math.PI * 2) + 1 + 0.5 / n) % 1) * n); }
-/** (x, y)를 겨눠 다트를 던진다. 겨눈 곳 둘레 RULES.spread 안의 아무 데나 꽂히고, 판 밖으로는 나가지 않는다. { x, y, cell, item } */
-export function throwDart(run, t, x, y) {
+/** (x, y)를 겨눠 다트를 던진다. 겨눈 곳 둘레 RULES.spread 안의 아무 데나 꽂히고, 판 밖으로는 나가지 않는다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
+ *  { x, y = 판에 붙은 자리(판과 함께 돈다), sx, sy = 화면의 자리, cell, item } */
+export function throwDart(run, t, x, y, turn = 0) {
   if (run.phase !== 'dart' || !run.left[t]) return null; run.left[t]--; [x, y] = aimAt(x, y);
-  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)) * RULES.spread, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, cell = cellAt(run, t, px, py), l = t === 'unit' ? run.units : run.traps, item = { ...run.boards[t][cell], uid: run.uid++ };
-  l.push(item); seat(run, item); const dart = { t, x: px, y: py, cell, uid: item.uid }; run.stuck.push(dart); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, item };
+  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)) * RULES.spread, sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d, w = turn * Math.PI * 2, px = sx * Math.cos(w) + sy * Math.sin(w), py = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, px, py), l = t === 'unit' ? run.units : run.traps, item = { ...run.boards[t][cell], uid: run.uid++ };
+  l.push(item); seat(run, item); const dart = { t, x: px, y: py, cell, uid: item.uid }; run.stuck.push(dart); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, sx, sy, item };
 }
 /** 겨눌 수 있는 곳: 흩어져도 판을 벗어나지 않는 자리 */
 export function aimAt(x, y) { const k = Math.min(1, (1 - RULES.spread) / (Math.hypot(x, y) || 1)); return [x * k, y * k]; }

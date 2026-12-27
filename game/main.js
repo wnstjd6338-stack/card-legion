@@ -51,7 +51,7 @@ function onKey(k) {
   const w = where();
   if (k === 'Escape') { if (w === 'traits' || w === 'settings') G.view = 'title'; else if (G.view === 'run') toLobby(); return; }
   if (w === 'title') { if (k === ' ' || k === 'Enter') { if (G.run) enterRun(); else newRun(); } return; }
-  if (G.view !== 'run' || S.drag.it) return; if (ended()) { if (k === 'Enter') toLobby(); return; }
+  if (G.view !== 'run' || S.drag.it || S.T.drag) return; if (ended()) { if (k === 'Enter') toLobby(); return; }
   if (k === 'f' || k === 'ㄹ') cycleSpeed(); else if (k === 'p' || k === 'ㅔ') G.paused = !G.paused; else if (w === 'tile' && G.run.offer[Number(k) - 1]) S.T.at = Number(k) - 1; else if (k === 'Enter' || k === ' ') { if (w === 'place' && !throwing()) startWave(); else if (w === 'shop') shopAct('leave'); }
 }
 function cycleSpeed() { save.speed = save.speed === 1 ? 2 : save.speed === 2 ? 4 : 1; keep(); }
