@@ -10,22 +10,22 @@ export function createFx() {
 
   F.take = (events, sound) => {
     for (const e of events) switch (e.type) {
-      case 'hurt': { const m = F.nums.find((n) => n.side === e.side && n.t < 0.3 && Math.abs(n.ex - e.x) < 16 && Math.abs(n.ey - e.y) < 12); if (m) { m.v += e.v; m.crit ||= e.crit; break; } if (F.nums.length < 60 && e.v > 0) F.nums.push({ x: e.x + rng() * 10 - 5, y: e.y - (e.big ? 52 : 26), t: 0, ex: e.x, ey: e.y, side: e.side, v: e.v, c: e.crit ? 0xfce078 : e.side ? 0xfff4e0 : 0xf08070, crit: e.crit }); break; }
+      case 'hurt': { const m = F.nums.find((n) => n.side === e.side && n.t < 0.3 && Math.abs(n.ex - e.x) < 16 && Math.abs(n.ey - e.y) < 12); if (m) { m.v += e.v; m.crit ||= e.crit; break; } if (F.nums.length < 60 && e.v > 0) F.nums.push({ x: e.x + rng() * 10 - 5, y: e.y - (e.big ? 84 : 42), t: 0, ex: e.x, ey: e.y, side: e.side, v: e.v, c: e.crit ? 0xfce078 : e.side ? 0xfff4e0 : 0xf08070, crit: e.crit }); break; }
       case 'hit': burst(e.x, e.y, 2, e.look === 'hex' ? DARK : [0xf0ead4], 40, 10, 0.2); sound('arrow'); break;
       case 'blast': { const c = LOOK[e.look] ?? DARK; F.rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.32, c: c[1] }); burst(e.x, e.y - 6, ['orb', 'ice', 'dark'].includes(e.look) ? 12 : 22, c, e.r * 2.6, 60); if (!['orb', 'ice', 'dark'].includes(e.look)) F.shake = Math.max(F.shake, e.look === 'fire' ? 1.2 : e.look === 'shell' || e.look === 'meteor' ? 1.6 : 3); sound(['orb', 'ice', 'dark'].includes(e.look) ? 'magic' : 'boom'); break; }
       case 'warn': F.rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 1.1, c: 0xf04030, warn: true }); break;
-      case 'die': burst(e.x, e.y - 7, e.side ? 14 : 10, e.side ? DUST : BLOOD, 80, 50); sound('die'); break;
-      case 'curse': { const c = { ice: 0x78c0f0, poison: 0x74b038 }[e.id]; F.rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.6, c }); burst(e.x, e.y - 7, 26, [c, 0xffffff], 90, 60, 0.6); sound('magic'); break; }
+      case 'die': burst(e.x, e.y - 12, e.side ? 14 : 10, e.side ? DUST : BLOOD, 80, 50); sound('die'); break;
+      case 'curse': { const c = { ice: 0x78c0f0, poison: 0x74b038 }[e.id]; F.rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.6, c }); burst(e.x, e.y - 12, 26, [c, 0xffffff], 90, 60, 0.6); sound('magic'); break; }
       case 'trap': { const c = { spike: [0xe0e8f0, 0x98a4b4, 0x74502c], fire: FIRE, ice: ICE, tar: [0x3c2c20, 0x8c6c48, 0xc8a468], curse: DARK }[e.id]; F.rings.push({ x: e.x, y: e.y, r: e.r, t: 0, life: 0.45, c: c[1] }); burst(e.x, e.y - 4, 30, c, e.r * 2.6, 80, 0.6); F.shake = Math.max(F.shake, 1.6); sound(e.id === 'spike' ? 'hit' : 'magic'); sound('boom'); break; }
-      case 'slash': burst(e.x, e.y - 8, 3, [0xffffff, 0xe0e8f0], 50, 10, 0.2); sound('hit'); break;
-      case 'leap': for (let i = 0; i < 7; i++) burst(e.x + ((e.x2 - e.x) * i) / 7, e.y + ((e.y2 - e.y) * i) / 7 - 8, 2, [0x46465e, 0x9444d4], 14, 6, 0.4); sound('leap'); break;
+      case 'slash': burst(e.x, e.y - 14, 3, [0xffffff, 0xe0e8f0], 50, 10, 0.2); sound('hit'); break;
+      case 'leap': for (let i = 0; i < 7; i++) burst(e.x + ((e.x2 - e.x) * i) / 7, e.y + ((e.y2 - e.y) * i) / 7 - 14, 2, [0x46465e, 0x9444d4], 14, 6, 0.4); sound('leap'); break;
       case 'guard': F.rings.push({ x: e.x, y: e.y, r: 130, t: 0, life: 0.55, c: 0xf0c050 }); burst(e.x, e.y - 4, 26, DUST, 170, 30, 0.5); F.shake = Math.max(F.shake, 2); sound('boom'); break;
       case 'storm': { const c = e.look === 'ice' ? ICE : [0xd4f49c, 0x74a83c, 0x481c74]; for (let i = 0; i < 3; i++) F.rings.push({ x: e.x, y: e.y, r: 120 + i * 50, t: -i * 0.08, life: 0.8, c: c[1] }); for (let i = 0; i < 24; i++) { const a = i * 0.262; burst(e.x + Math.cos(a) * 200, e.y + Math.sin(a) * 40 - 12, 5, c, 50, 60, 0.8); } F.shake = Math.max(F.shake, 2); sound('magic'); break; }
-      case 'cheer': F.rings.push({ x: e.x, y: e.y, r: e.r ?? 70, t: 0, life: 0.6, c: 0xf0c050 }); burst(e.x, e.y - 14, 10, GOLDEN, 50, 60, 0.6); break;
-      case 'vanish': burst(e.x, e.y - 8, 40, DARK, 90, 30, 0.7); F.rings.push({ x: e.x, y: e.y, r: 22, t: 0, life: 0.5, c: 0x9444d4 }); sound('leap'); break;
-      case 'coin': burst(e.x, e.y - 12, 5 + e.v, GOLDEN, 40, 90, 0.6); sound('pick'); break;
-      case 'heal': burst(e.x, e.y - 8, 8, HEAL, 25, 50, 0.6); break;
-      case 'stun': burst(e.x, e.y - 17, 8, GOLDEN, 45, 20, 0.5); break;
+      case 'cheer': F.rings.push({ x: e.x, y: e.y, r: e.r ?? 70, t: 0, life: 0.6, c: 0xf0c050 }); burst(e.x, e.y - 24, 10, GOLDEN, 50, 60, 0.6); break;
+      case 'vanish': burst(e.x, e.y - 14, 40, DARK, 90, 30, 0.7); F.rings.push({ x: e.x, y: e.y, r: 34, t: 0, life: 0.5, c: 0x9444d4 }); sound('leap'); break;
+      case 'coin': burst(e.x, e.y - 20, 5 + e.v, GOLDEN, 40, 90, 0.6); sound('pick'); break;
+      case 'heal': burst(e.x, e.y - 14, 8, HEAL, 25, 50, 0.6); break;
+      case 'stun': burst(e.x, e.y - 28, 8, GOLDEN, 45, 20, 0.5); break;
       case 'summon': burst(e.x + 30, e.y - 10, 40, DARK, 110, 50, 0.7); F.shake = 3; sound('boom'); break;
     }
   };

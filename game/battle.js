@@ -1,14 +1,12 @@
-// 자동 전투. 적은 오른쪽에서 걸어오고, 아군은 놓인 자리에서 싸운다. 적이 함정을 밟으면 터진다.
+// 자동 전투. 적은 오른쪽에 진을 치고 있다가 달려들고, 아군은 놓인 자리에서 싸운다. 적이 함정을 밟으면 터진다.
 // 같은 배치·적·시드면 항상 같은 결과. 화면은 units, shots, traps를 읽고 events를 받아 그린다.
 import { ENEMIES, RULES, TRAPS } from './data.js';
 import { rngFrom, statsOf, encounter, trapValue, count, FIELD } from './rules.js';
 
-/** 이보다 오른쪽은 화면 밖: 아군은 화면에 들어온 적에게만 다가간다 */
-const SEEN = 636, ENTER = 612, dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
+const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
 export function createBattle(run, seed, S = encounter(run)) {
-  const rng = rngFrom(seed), B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, waves: S.waves.map((w) => [...w]), boss: null, kills: 0, gold: 0, total: 0, jobs: new Set(), dmg: new Map(),        // dmg = 유닛과 함정(run의 것)마다 준 피해
+  const rng = rngFrom(seed), B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, boss: null, kills: 0, gold: 0, total: S.foes.length, jobs: new Set(), dmg: new Map(),        // dmg = 유닛과 함정(run의 것)마다 준 피해
     traps: run.traps.map((t) => ({ kind: 'trap', src: t, st: {}, side: 0, x: t.x, y: t.y, r: TRAPS[t.id].r, v: trapValue(t), uses: RULES.trap.uses, cd: 0, hot: 0 })) };
-  for (const [, w] of S.waves) for (const n of Object.values(w)) B.total += n;
   let id = 0;
   const emit = (type, o) => { if (B.events.length < 400) B.events.push({ type, ...o }); }, alive = (side) => B.units.filter((u) => u.side === side && !u.dead);
 
@@ -21,14 +19,8 @@ export function createBattle(run, seed, S = encounter(run)) {
     const st = statsOf(run, it), u = add(0, it.id, st, it.x, it.y); u.src = it; u.ward = st.hp * 0.2 * count(run, 'shield');
     if (it.id === 'assassin' && st.range < 60) { u.leap = 1; u.cd = 0.5 + i * 0.05; }
   });
-  const spread = (i, n) => FIELD.y0 + (FIELD.y1 - FIELD.y0) * (n === 1 ? 0.5 : (i + 0.5) / n);
-  function spawn(kinds, atX) {
-    for (const [kind, n] of Object.entries(kinds)) for (let i = 0; i < n; i++) {
-      if (B.units.length > 200) return; const E = ENEMIES[kind], far = E.range > 60 ? 34 : 0;
-      const u = add(1, kind, { ...E, hp: E.hp * S.mul, atk: E.atk * S.mul }, atX ?? Math.min(FIELD.x1 + 24, 604 + far + (i % 3) * 22 + rng() * 14), spread(i % 5, Math.min(n, 5)) + rng() * 6 - 3);
-      if (E.boss || E.elite) { u.y = 254; u.x = 610; } if (E.boss) B.boss = u;
-    }
-  }
+  function foe(kind, x, y) { const E = ENEMIES[kind], u = add(1, kind, { ...E, hp: E.hp * S.mul, atk: E.atk * S.mul }, x, y); if (E.boss) B.boss = u; }
+  for (const f of S.foes) foe(f.kind, f.x, f.y);
 
   // ---- 피해와 치유 ----------------------------------------------------------------------------------------------------
   /** 딜미터기에 적는다. 분신이 준 피해는 주인의 것 */
@@ -80,8 +72,8 @@ export function createBattle(run, seed, S = encounter(run)) {
     return u.st.job === 'sniper' ? foes.reduce((a, b) => (b.hp > a.hp ? b : a), foes[0]) : nearest(u, foes);
   }
   function shoot(u, v, look, dmg, o = {}) {
-    const [x, y] = o.at ?? [u.x + u.face * 6, u.y - 9];
-    B.shots.push({ look, side: u.side, from: u, x, y, tx: v.x, ty: v.y - 6, target: v, dmg, sp: o.sp ?? (look === 'arrow' ? 330 : 190), hex: o.hex, pierce: o.pierce ?? 0, hit: [], splash: o.splash ?? 0, burn: !!o.burn, crit: !!o.crit, ang: 0, x0: x, y0: y, delay: o.delay ?? 0, life: 3 });
+    const [x, y] = o.at ?? [u.x + u.face * 9, u.y - 15];
+    B.shots.push({ look, side: u.side, from: u, x, y, tx: v.x, ty: v.y - 10, target: v, dmg, sp: o.sp ?? (look === 'arrow' ? 330 : 190), hex: o.hex, pierce: o.pierce ?? 0, hit: [], splash: o.splash ?? 0, burn: !!o.burn, crit: !!o.crit, ang: 0, x0: x, y0: y, delay: o.delay ?? 0, life: 3 });
   }
   /** 장기전이면 적이 점점 강해진다: 전투가 끝나지 않는 일을 막는다 */
   const rage = (u) => (u.side && B.t > RULES.enrageAt ? 1 + (B.t - RULES.enrageAt) * 0.06 : 1);
@@ -101,7 +93,7 @@ export function createBattle(run, seed, S = encounter(run)) {
       case 'valkyrie': shoot(u, v, 'spear', dmg, { pierce: 3, sp: 420 }); break;
       case 'meteor': {
         const drop = (t, d, delay) => shoot(u, t, 'meteor', d, { at: [t.x - 70, t.y - 250], sp: 460, splash: st.splash, burn: true, delay }); drop(v, dmg, 0);
-        if (u.hits % 4 === 0) { const l = alive(1).filter((f) => f.x < SEEN); for (let i = 0; i < 5; i++) drop(l[Math.floor(rng() * l.length)] ?? v, dmg * 0.6, 0.12 + i * 0.12); } break;
+        if (u.hits % 4 === 0) { const l = alive(1); for (let i = 0; i < 5; i++) drop(l[Math.floor(rng() * l.length)] ?? v, dmg * 0.6, 0.12 + i * 0.12); } break;
       }
       case 'healer': case 'priest': case 'buffer': if (third || !mend(u, dmg * st.mend, special)) shoot(u, v, 'light', dmg); break;
       case 'archer': case 'rapid': for (let i = 0; i < (special ? 3 : 1); i++) shoot(u, v, 'arrow', dmg * (i ? 0.7 : 1), { crit, delay: i * 0.09 }); break;
@@ -119,7 +111,7 @@ export function createBattle(run, seed, S = encounter(run)) {
   }
   /** 저절로 쓰는 직업 기술 */
   function skill(u, dt, foes, friends) {
-    const j = u.st.job; if (u.st.clone || !['shielder', 'buffer', 'valkyrie', 'master', 'plague', 'frost'].includes(j) || (u.skillCd -= dt) > 0) return; const near = foes.filter((f) => f.x < SEEN);
+    const j = u.st.job; if (u.st.clone || !['shielder', 'buffer', 'valkyrie', 'master', 'plague', 'frost'].includes(j) || (u.skillCd -= dt) > 0) return; const near = foes;
     if (j === 'shielder') { u.skillCd = 6; for (const a of friends) if (!a.dead) a.ward = Math.max(a.ward, u.max * u.st.guard); emit('guard', { x: u.x, y: u.y }); }
     else if (j === 'buffer') { u.skillCd = 4; emit('cheer', { x: u.x, y: u.y }); }
     else if (j === 'valkyrie') { u.skillCd = 4; emit('cheer', { x: u.x, y: u.y, r: 170 }); for (const a of friends) heal(a, u.st.atk * u.st.mend); }
@@ -138,25 +130,24 @@ export function createBattle(run, seed, S = encounter(run)) {
     if (!u.target || u.target.dead || u.target.hide > 0 || (u.swing < 0 && rng() < 0.03 && (u.kind !== 'assassin' || st.range > 60))) u.target = aim(u, foes);
     if (!u.target) { u.swing = -1; return; }
     if (u.leap) {                                                               // 도적: 전투가 시작되면 한 번만, 가장 뒤의 적 등 뒤로 순간이동한다
-      if ((u.cd -= dt) > 0) return; const l = foes.filter((f) => f.x < 600); if (!l.length) return;
-      const back = (f) => f.x - (f.st.boss ? 200 : 0), v = l.reduce((a, b) => (back(b) > back(a) ? b : a)); emit('leap', { x: u.x, y: u.y, x2: v.x + 11, y2: v.y }); u.x = Math.min(FIELD.x1 + 8, v.x + 11); u.y = v.y; u.target = v; u.leap = 0; u.cd = 0.05; u.swing = -1; return;
+      if ((u.cd -= dt) > 0) return; 
+      const back = (f) => f.x - (f.st.boss ? 200 : 0), v = foes.reduce((a, b) => (back(b) > back(a) ? b : a)); emit('leap', { x: u.x, y: u.y, x2: v.x + 15, y2: v.y }); u.x = Math.min(FIELD.x1 + 8, v.x + 15); u.y = v.y; u.target = v; u.leap = 0; u.cd = 0.05; u.swing = -1; return;
     }
     // 보스 기술
     if (st.slam && (u.slamCd -= dt * slow) <= 0 && dist(u, u.target) < 70) { u.slamCd = st.slam; u.swing = 0; u.hit = true; blast(u.x - 20, u.y, 58, st.atk * 0.9 * rage(u), 0, u, 'slam', { push: -26 }); }
     if (st.meteor && (u.metCd -= dt * slow) <= 0) { u.metCd = st.meteor; const v = foes[Math.floor(rng() * foes.length)]; B.zones.push({ x: v.x, y: v.y, r: 40, t: 1.1, dmg: st.atk * 1.1 }); emit('warn', { x: v.x, y: v.y, r: 40 }); }
-    if (st.summon && u.sums < st.summon.length && u.hp / u.max < st.summon[u.sums]) { u.sums++; for (const n of Object.values(st.calls)) B.total += n; emit('summon', { x: u.x, y: u.y }); spawn(st.calls, Math.min(FIELD.x1, u.x + 34)); }
+    if (st.summon && u.sums < st.summon.length && u.hp / u.max < st.summon[u.sums]) { u.sums++; for (const n of Object.values(st.calls)) B.total += n; emit('summon', { x: u.x, y: u.y }); let i = 0; for (const [k, n] of Object.entries(st.calls)) for (let j = 0; j < n; j++, i++) foe(k, Math.min(FIELD.x1, u.x + 34), FIELD.y0 + 10 + i * 20); }
     // 근접 아군은 노리던 적이 멀어도 손 닿는 곳에 적이 있으면 멈춰서 그 적과 싸운다
     if (!u.side && st.range < 60 && u.swing < 0 && dist(u, u.target) > st.range) { const c = nearest(u, foes); if (c && dist(u, c) <= st.range + (c.st.boss ? 12 : 0)) u.target = c; }
     const v = u.target, d = dist(u, v), reach = st.range + (v.st.boss ? 12 : 0); if (Math.abs(v.x - u.x) > 2) u.face = v.x > u.x ? 1 : -1; u.cd -= dt * rate;
     if (u.swing >= 0) { u.swing += dt * Math.max(2.6, rate * 1.6); if (!u.hit && u.swing >= 0.45) { u.hit = true; strike(u); } if (u.swing >= 1) u.swing = -1; return; }          // 휘두르는 중: 0..1, 0.45에서 명중
-    if (u.side && u.x > ENTER) { u.x -= st.speed * slow * dt; u.moving = true; return; }             // 적은 화면 안으로 들어온 뒤에 싸운다
-    if (d <= reach) { if (u.cd <= 0) { u.cd = 1; u.swing = 0; u.hit = false; } return; } if (!u.side && v.x > SEEN) return;
+    if (d <= reach) { if (u.cd <= 0) { u.cd = 1; u.swing = 0; u.hit = false; } return; }
     const k = (st.speed * slow * dt) / Math.max(1, Math.hypot(v.x - u.x, v.y - u.y)); u.x += (v.x - u.x) * k; u.y += (v.y - u.y) * k * (st.range > 60 ? 0.1 : 1); u.moving = true;          // 원거리는 자기 줄을 지킨다
   }
   /** 겹친 유닛을 밀어낸다 */
   function separate(list) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const a = list[i], b = list[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.6, boss = a.st.boss || b.st.boss, elite = a.st.elite || b.st.elite, r = boss ? 22 : a.side !== b.side ? (elite ? 12 : 9) : elite ? 18 : 14, d2 = dx * dx + dy * dy; if (d2 >= r * r) continue;
+      const a = list[i], b = list[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.6, boss = a.st.boss || b.st.boss, elite = a.st.elite || b.st.elite, r = boss ? 26 : a.side !== b.side ? (elite ? 14 : 10) : elite ? 22 : 18, d2 = dx * dx + dy * dy; if (d2 >= r * r) continue;
       const d = Math.sqrt(d2) || 0.01, p = (r - d) * 0.16, ux = d2 ? dx / d : 0, uy = d2 ? dy / d : (a.id & 1 ? 1 : -1), one = a.side !== b.side && a.moving !== b.moving, wa = a.st.boss || (one && !a.moving) ? 0 : 1, wb = b.st.boss || (one && !b.moving) ? 0 : 1;   // 상대편끼리는 걷는 쪽만 비켜 간다
       a.x -= ux * p * wa; b.x += ux * p * wb; a.y -= uy * p * wa; b.y += uy * p * wb;
     }
@@ -164,9 +155,9 @@ export function createBattle(run, seed, S = encounter(run)) {
   }
   function flyShots(dt) {
     for (const s of B.shots) {
-      if (s.delay > 0) { s.delay -= dt; continue; } s.life -= dt; if (!s.target.dead) { s.tx = s.target.x; s.ty = s.target.y - 6; }
+      if (s.delay > 0) { s.delay -= dt; continue; } s.life -= dt; if (!s.target.dead) { s.tx = s.target.x; s.ty = s.target.y - 10; }
       const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), k = s.sp * dt; if (d > 1) s.ang = Math.atan2(dy, dx); if (d > k) { s.x += (dx / d) * k; s.y += (dy / d) * k; continue; }
-      s.x = s.tx; s.y = s.ty; if (s.splash) { blast(s.x, s.y + 6, s.splash, s.dmg, s.side ? 0 : 1, s.from, s.look, { burn: s.burn, hex: s.hex }); s.life = 0; continue; }
+      s.x = s.tx; s.y = s.ty; if (s.splash) { blast(s.x, s.y + 10, s.splash, s.dmg, s.side ? 0 : 1, s.from, s.look, { burn: s.burn, hex: s.hex }); s.life = 0; continue; }
       if (!s.target.dead) { hurt(s.target, s.dmg, s.from, { crit: s.crit }); emit('hit', { x: s.x, y: s.y, look: s.look }); } s.hit.push(s.target);
       const nx = s.pierce > 0 ? nearest(s.target, alive(s.side ? 0 : 1).filter((f) => !s.hit.includes(f) && dist(f, s.target) < 110)) : null; if (nx) { s.pierce--; s.target = nx; s.dmg *= 0.85; } else s.life = 0;
     }
@@ -175,8 +166,7 @@ export function createBattle(run, seed, S = encounter(run)) {
 
   B.update = (dt) => {
     B.events.length = 0; if (B.over) B.over.t += dt; B.t += dt;
-    while (B.waves.length && (B.t >= B.waves[0][0] || (B.t > 1 && !alive(1).length))) spawn(B.waves.shift()[1]);
-    const a = alive(0), e = alive(1); B.jobs = new Set(a.map((u) => u.st.job)); if (!B.over) { if (!a.length) B.over = { win: false, t: 0 }; else if (!e.length && !B.waves.length) B.over = { win: true, t: 0 }; }
+    const a = alive(0), e = alive(1); B.jobs = new Set(a.map((u) => u.st.job)); if (!B.over) { if (!a.length) B.over = { win: false, t: 0 }; else if (!e.length) B.over = { win: true, t: 0 }; }
     if (!B.over) {
       for (const z of B.traps) trigger(z, dt, e); for (const u of a) if (!u.dead) think(u, dt, e.filter((x) => !x.dead), a);
       for (const u of e) if (!u.dead) { const f = alive(0).filter((x) => !(x.hide > 0)); if (f.length) think(u, dt, f, e); else u.moving = false; }

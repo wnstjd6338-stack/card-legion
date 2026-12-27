@@ -1,9 +1,10 @@
 // 한 도전의 상태와 규칙: 다트 던지기, 배치, 타일 편집, 상점. 화면과 무관하고, run은 그대로 JSON으로 저장된다.
 import { UNITS, JOBS, jobsAt, CLASSES, TRAPS, TRAP_IDS, TRAP_TIME, RELICS, RELIC_IDS, TILE_ODDS, ENEMIES, CHAPTERS, ROWS, CYCLE, SHOP_EVERY, TOTAL, RULES, GRADES, starsOf, GRADE_MUL, enemyMul, TUNE } from './data.js';
 
-/** 전장 전체. 아군은 왼쪽(ZONE)에, 함정은 LAND 안 어디에나 놓는다 */
+/** 전장 전체. 아군은 왼쪽(ZONE)에, 함정은 적의 대열 앞(LAND)까지, 적은 CAMP_X부터 오른쪽에 선다 */
 export const FIELD = { x0: 14, x1: 626, y0: 214, y1: 294 };
-export const ZONE = { x0: 24, x1: 300, y0: FIELD.y0, y1: FIELD.y1 }, LAND = { x0: 40, x1: 580, y0: FIELD.y0, y1: FIELD.y1 };
+export const ZONE = { x0: 24, x1: 300, y0: FIELD.y0, y1: FIELD.y1 }, LAND = { x0: 40, x1: 410, y0: FIELD.y0, y1: FIELD.y1 };
+const CAMP_X = 446;
 const clamp = (Z, x, y) => [Math.round(Math.max(Z.x0, Math.min(Z.x1, x))), Math.round(Math.max(Z.y0, Math.min(Z.y1, y)))];
 
 const mix = (a) => { let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -75,9 +76,9 @@ export function aimAt(x, y) { const k = Math.min(1, (1 - RULES.spread) / (Math.h
 // ---- 배치 ----------------------------------------------------------------------------------------------------------
 /** 알아서 서는 자리: 창병은 앞, 도적은 그 옆, 나머지는 뒤 */
 function seat(run, it) {
-  if (it.t === 'trap') { const i = run.traps.indexOf(it); return void ([it.x, it.y] = clamp(LAND, 470 - (Math.floor(i / 3) % 4) * 52 + (i % 3 ? 26 : 0), 254 + [0, -25, 25][i % 3])); }
+  if (it.t === 'trap') { const i = run.traps.indexOf(it); return void ([it.x, it.y] = clamp(LAND, 376 - (Math.floor(i / 3) % 4) * 52 + (i % 3 ? 26 : 0), 254 + [0, -25, 25][i % 3])); }
   const row = it.id === 'shield' ? 0 : it.id === 'assassin' ? 1 : 2, l = run.units.filter((u) => (u.id === 'shield' ? 0 : u.id === 'assassin' ? 1 : 2) === row), i = l.indexOf(it);
-  [it.x, it.y] = clamp(ZONE, [250, 190, 126][row] - Math.floor(i / 4) * 44 - (i % 4 === 1 || i % 4 === 2 ? 22 : 0), 254 + [-9, 14, -32, 36][i % 4]);
+  [it.x, it.y] = clamp(ZONE, [250, 190, 126][row] - Math.floor(i / 3) * 42 - (i % 3 ? 0 : 16), 254 + [0, -30, 32][i % 3]);
 }
 export function place(run, it, x, y) { if (run.phase !== 'place' && run.phase !== 'dart') return false; [it.x, it.y] = clamp(it.t === 'trap' ? LAND : ZONE, x, y); return true; }
 
@@ -100,16 +101,19 @@ export function leaveShop(run) { if (run.phase !== 'shop') return false; run.sho
 
 // ---- 전투 앞뒤 -------------------------------------------------------------------------------------------------------
 export function startWave(run) { if (run.phase !== 'place') return null; run.phase = 'wave'; return encounter(run); }
-/** 이 라운드에 몰려오는 적: { waves: [[초, { 적: 수 }]], total, mul, type } */
+/** 적의 대열. 앞에는 근접, 뒤에는 원거리, 맨 뒤에 보스가 선다. total = { 적: 수 } */
+export function lineup(total) {
+  const rank = (k) => (ENEMIES[k].boss ? 2 : ENEMIES[k].range > 60 ? 1 : 0), all = Object.entries(total).flatMap(([k, n]) => Array(n).fill(k)), cols = [];
+  for (const r of [0, 1, 2]) { const l = all.filter((k) => rank(k) === r), n = Math.ceil(l.length / 3); for (let c = 0; c < n; c++) cols.push(l.filter((_, i) => i % n === c)); }
+  const step = Math.min(42, 150 / Math.max(1, cols.length - 1)); return cols.flatMap((l, c) => l.map((kind, i) => ({ kind, x: Math.round(rank(kind) === 2 ? Math.min(566, CAMP_X + c * step + 20) : CAMP_X + c * step + (i % 2) * 14), y: Math.round(FIELD.y0 + ((FIELD.y1 - FIELD.y0) * (i + 0.5)) / l.length) })));
+}
+/** 이 라운드의 적: { foes: [{ kind, x, y }], total: { 적: 수 }, mul, type } */
 export function encounter(run) {
-  const C = CHAPTERS[run.ch], type = typeOf(run), round = roundOf(run), r = rngFrom(run.seed + round * 977), pool = C.pool.filter(([, at]) => run.row >= at);
-  const points = (C.budget[0] + C.budget[1] * run.row) * TUNE.many * { fight: 1, elite: 0.6, boss: 0.5 }[type], total = {}, waves = [], n = Math.min(5, 2 + Math.floor(round / 15));
-  const group = (pts) => { const g = {}; let kinds = 0; while (pts > 0.4 && kinds++ < 30) { const fit = pool.filter(([k]) => ENEMIES[k].cost <= pts + 0.7), [k] = fit.length ? fit[Math.floor(r() * fit.length)] : ['goblin']; g[k] = (g[k] ?? 0) + 1; pts -= ENEMIES[k].cost; } return g; };
-  for (let i = 0; i < n; i++) waves.push([i * 5, group(points / n)]);
-  const add = (i, k, c = 1) => { waves[i][1][k] = (waves[i][1][k] ?? 0) + c; };
-  if (type === 'elite') add(1, C.elites[Math.floor(r() * C.elites.length)]); if (type === 'boss') { add(1, C.bosses[run.row < 10 ? 0 : 1]); for (const [k, c] of Object.entries(C.guard)) add(1, k, c); }
-  for (const [, w] of waves) for (const [k, c] of Object.entries(w)) total[k] = (total[k] ?? 0) + c;
-  return { waves, total, mul: enemyMul(round) * (TUNE[type] ?? 1), type };
+  const C = CHAPTERS[run.ch], type = typeOf(run), round = roundOf(run), r = rngFrom(run.seed + round * 977), pool = C.pool.filter(([, at]) => run.row >= at), total = {}, add = (k, c = 1) => { total[k] = (total[k] ?? 0) + c; };
+  let pts = (C.budget[0] + C.budget[1] * run.row) * TUNE.many * { fight: 1, elite: 0.6, boss: 0.5 }[type];
+  while (pts > 0.4) { const fit = pool.filter(([k]) => ENEMIES[k].cost <= pts + 0.7), [k] = fit.length ? fit[Math.floor(r() * fit.length)] : ['goblin']; add(k); pts -= ENEMIES[k].cost; }
+  if (type === 'elite') add(C.elites[Math.floor(r() * C.elites.length)]); if (type === 'boss') { add(C.bosses[run.row < 10 ? 0 : 1]); for (const [k, c] of Object.entries(C.guard)) add(k, c); }
+  return { foes: lineup(total), total, mul: enemyMul(round) * (TUNE[type] ?? 1), type };
 }
 /** 전투가 끝났다. 이기면 금화를 받고, 지면 목숨 하나를 잃고 같은 라운드에 다시 도전한다. 어느 쪽이든 타일을 하나 고른다 */
 export function settle(run, win, kills = 0, stolen = 0) {

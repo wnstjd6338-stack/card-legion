@@ -2,7 +2,7 @@
 import { ROWS, NODES, RULES, RELICS, UNITS, JOBS, TRAPS, GRADES, starsOf, GRADE_COLORS, ENEMIES } from './data.js';
 import * as R from './rules.js';
 import { D, CX, CY, drawBoard, drawFly, aim, cellUnder, pips } from './darts.js';
-import { portrait, SMALL } from './art.js';
+import { portrait } from './art.js';
 import { drawCat } from './cat.js';
 import { save, keep } from './store.js';
 import * as ui from './ui.js';
@@ -54,22 +54,24 @@ export function drawDarts(run, t) {
   panel(PX, top + 92, PW, 112, { alpha: 0.92 }); if (at >= 0) info(run, l[at], PX + 12, top + 101, PW - 24); else foes(run, PX + 12, top + 101);
   cat(PX + 22, 356, t, save.guide && (D.view === 'unit' ? `빙빙 도는 판${ui.touch ? '을 눌렀다 떼서' : '을 눌러'} 다트를 던져 봐! 꽂힌 칸의 유닛이 이번 라운드에 싸워.` : '이번엔 함정이야. 적이 다니는 길에 깔아 두면 밟는 순간 터져!'), 268); return out;
 }
+const foeTip = (k, x, y) => ui.tip(ENEMIES[k].name, ENEMIES[k].boss ? '보스' : ENEMIES[k].elite ? '정예' : '일반 몬스터', x, y);
 /** 이번 라운드의 적 */
 function foes(run, x, y) {
-  const E = R.encounter(run), T = NODES[E.type]; text(`${R.roundOf(run)}라운드 ${T.name}: 몰려올 적`, x, y, { color: T.color });
-  Object.entries(E.total).sort(([a], [b]) => (ENEMIES[b].boss ? 1 : 0) - (ENEMIES[a].boss ? 1 : 0)).slice(0, 7).forEach(([k, n], i) => { const a = x + i * 46; ui.well(a, y + 18, 42, 46, ENEMIES[k].boss ? C.bad : ENEMIES[k].elite ? '#f0a050' : C.line); ctx.save(); ctx.beginPath(); ctx.rect(a + 1, y + 19, 40, 44); ctx.clip(); portrait(ctx, k, 0, a + 21, y + 62, 1, { size: ENEMIES[k].boss ? 0.6 : 0.8, face: -1 }); ctx.restore(); text(`x${n}`, a + 21, y + 67, { align: 'center', size: 11 }); if (ui.inside(a, y + 18, 42, 60)) ui.tip(ENEMIES[k].name, ENEMIES[k].boss ? '보스' : ENEMIES[k].elite ? '정예' : '일반 몬스터', a + 21, y + 14); });
+  const E = R.encounter(run), T = NODES[E.type]; text(`${R.roundOf(run)}라운드 ${T.name}: 기다리는 적`, x, y, { color: T.color });
+  Object.entries(E.total).sort(([a], [b]) => (ENEMIES[b].boss ? 1 : 0) - (ENEMIES[a].boss ? 1 : 0)).slice(0, 7).forEach(([k, n], i) => { const a = x + i * 46; ui.well(a, y + 18, 42, 46, ENEMIES[k].boss ? C.bad : ENEMIES[k].elite ? '#f0a050' : C.line); ctx.save(); ctx.beginPath(); ctx.rect(a + 1, y + 19, 40, 44); ctx.clip(); portrait(ctx, k, 0, a + 21, y + 62, 1, { size: ENEMIES[k].boss ? 0.6 : 0.8, face: -1 }); ctx.restore(); text(`x${n}`, a + 21, y + 67, { align: 'center', size: 11 }); if (ui.inside(a, y + 18, 42, 60)) foeTip(k, a + 21, y + 14); });
 }
 
 // ---- 배치 ----------------------------------------------------------------------------------------------------------
 export const drag = { it: null, off: [0, 0] };
 /** 유닛과 함정을 끌어 옮긴다. 'start'면 전투 시작 */
 export function drawPlace(run, t) {
-  const it = drag.it, Z = it?.t === 'trap' ? R.LAND : R.ZONE, near = (o) => Math.abs(ptr.x - o.x) < (ui.touch ? 18 : 13) && ptr.y > o.y - (o.t === 'trap' ? 14 : 28) && ptr.y < o.y + (o.t === 'trap' ? 12 : 6);
+  const it = drag.it, Z = it?.t === 'trap' ? R.LAND : R.ZONE, near = (o) => Math.abs(ptr.x - o.x) < (ui.touch ? 20 : 16) && ptr.y > o.y - (o.t === 'trap' ? 14 : 46) && ptr.y < o.y + (o.t === 'trap' ? 12 : 6);
   if (it) { ctx.globalAlpha = 0.14; rect(Z.x0 - 8, Z.y0 - 6, Z.x1 - Z.x0 + 16, Z.y1 - Z.y0 + 12, C.good); ctx.globalAlpha = 0.7; ctx.strokeStyle = C.good; ctx.lineWidth = 2; ctx.strokeRect(Z.x0 - 8, Z.y0 - 6, Z.x1 - Z.x0 + 16, Z.y1 - Z.y0 + 12); ctx.globalAlpha = 1; }
   if (it) { R.place(run, it, ptr.x - drag.off[0], ptr.y - drag.off[1]); const r = it.t === 'trap' ? TRAPS[it.id].r : R.statsOf(run, it).range; ctx.globalAlpha = 0.6; ctx.strokeStyle = it.t === 'trap' ? '#e0a860' : C.gold; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(it.x, it.y, r, r / 1.3, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; if (ptr.up || !ptr.held) drag.it = null; }
-  else { const o = [...run.units, ...run.traps].sort((a, b) => b.y - a.y).find(near); if (o) { ui.point(true); ui.tip(R.titleOf(o), R.descOf(o), o.x, o.y - 34, colorOf(o), o.t === 'unit' ? [R.statsOf(run, o), null] : null); if (ptr.click) { drag.it = o; drag.off = [ptr.x - o.x, ptr.y - o.y]; } } }
+  else { const o = [...run.units, ...run.traps].sort((a, b) => b.y - a.y).find(near); if (o) { ui.point(true); ui.tip(R.titleOf(o), R.descOf(o), o.x, o.y - (o.t === 'trap' ? 16 : 50), colorOf(o), o.t === 'unit' ? [R.statsOf(run, o), null] : null); if (ptr.click) { drag.it = o; drag.off = [ptr.x - o.x, ptr.y - o.y]; } }
+    else { const e = R.encounter(run).foes.find((u) => { const b = ENEMIES[u.kind].boss ? 26 : 14; return Math.abs(ptr.x - u.x) < b && ptr.y > u.y - b * 3 && ptr.y < u.y + 4; }); if (e) foeTip(e.kind, e.x, e.y - 50); } }
   for (const o of [...run.units, ...run.traps]) pips(o.g, o.x, o.y + (o.t === 'trap' ? 7 : 2));
-  panel(0, 312, 640, 48, { alpha: 0.9 }); cat(34, 356, t, save.guide && '유닛은 왼쪽에, 함정은 적이 지나갈 길에 끌어다 놔. 창병은 앞에, 궁수와 마법사는 뒤에! 준비되면 전투 시작이야.', 380); if (!save.guide) { text('유닛과 함정을 끌어서 옮길 수 있습니다', 90, 322, { size: 12 }); text('유닛은 전장의 왼쪽 절반에, 함정은 길 어디에나 놓을 수 있습니다', 90, 338, { size: 11, color: C.dim }); }
+  panel(0, 312, 640, 48, { alpha: 0.9 }); cat(34, 356, t, save.guide && '유닛은 왼쪽에, 함정은 적이 달려올 가운데 길에 끌어다 놔. 창병은 앞에, 궁수와 마법사는 뒤에! 준비되면 전투 시작이야.', 380); if (!save.guide) { text('유닛과 함정을 끌어서 옮길 수 있습니다', 90, 322, { size: 12 }); text('유닛은 전장의 왼쪽 절반에, 함정은 적 앞까지 놓을 수 있습니다', 90, 338, { size: 11, color: C.dim }); }
   return button('전투 시작', 500, 319, 128, 34, { fill: '#a04828', off: !!it }) ? 'start' : null;
 }
 
@@ -110,7 +112,7 @@ export function drawMeter(B) {
   const all = [...B.dmg].sort((a, b) => b[1] - a[1]), l = save.meter ? all.slice(0, 5) : [], sum = all.reduce((a, [, v]) => a + v, 0), w = 104, h = 15 + l.length * 12, x = 4, y = 355 - h;
   ctx.globalAlpha = 0.66; rect(x, y, w, h, C.ink); ctx.globalAlpha = 1; rect(x, y, w, 1, '#a07848'); const head = ui.inside(x, y - (ui.touch ? 6 : 0), w, ui.touch ? 22 : 14); text('딜미터기', x + 4, y + 3, { size: 11, color: head ? '#fff0b0' : C.gold }); text(save.meter ? '-' : '+', x + w - 5, y + 3, { size: 11, align: 'right', color: C.dim });
   l.forEach(([u, v], i) => {
-    const yy = y + 14 + i * 12, col = R.infoOf(u).color, bar = Math.max(1, Math.round((48 * v) / l[0][1])); ctx.save(); ctx.beginPath(); ctx.rect(x + 2, yy, 14, 11); ctx.clip(); rect(x + 2, yy, 14, 11, tone(col, -0.5)); if (u.t === 'unit') portrait(ctx, u.job ?? u.id, u.g, x + 8, yy + 22, 1, { size: SMALL }); else ui.icon(u.id, x + 2, yy - 1); ctx.restore();
+    const yy = y + 14 + i * 12, col = R.infoOf(u).color, bar = Math.max(1, Math.round((48 * v) / l[0][1])); ctx.save(); ctx.beginPath(); ctx.rect(x + 2, yy, 14, 11); ctx.clip(); rect(x + 2, yy, 14, 11, tone(col, -0.5)); if (u.t === 'unit') portrait(ctx, u.job ?? u.id, u.g, x + 8, yy + 22, 1, { size: 0.6 }); else ui.icon(u.id, x + 2, yy - 1); ctx.restore();
     rect(x + 18, yy + 1, 50, 9, C.ink); rect(x + 19, yy + 2, bar, 7, tone(col, 0.25)); rect(x + 19, yy + 2, bar, 2, tone(col, 0.55)); text(short(v), x + w - 3, yy, { size: 11, align: 'right' });
     if (ui.inside(x, yy, w, 12)) { ui.point(true); ui.tip(R.titleOf(u), `${i + 1}위 · 이번 전투 피해 ${short(v)} (${Math.round((v / sum) * 100)}%)\n초당 ${short(v / Math.max(1, B.t))}`, x + w / 2, yy - 4, colorOf(u)); }
   });

@@ -11,8 +11,9 @@ const throwAll = (run) => { while (run.phase === 'dart') R.throwDart(run, run.le
 /** round번째 라운드를 이긴 직후 (타일 고르기) */
 const won = (run, round, win = true) => { run.ch = Math.floor((round - 1) / ROWS); run.row = (round - 1) % ROWS; run.phase = 'wave'; R.settle(run, win); return run; };
 const unit = (id, g = 0, o = {}) => ({ t: 'unit', id, g, up: 0, uid: Math.random(), x: 200, y: 254, ...o });
+const foes = (total, mul = 1) => ({ foes: R.lineup(total), total, mul });
 /** 정해진 부대와 함정으로 끝까지 싸운다 */
-const fight = (units, traps = [], enc = { waves: [[0, { orc: 2, goblin: 5, bones: 3 }]], total: {}, mul: 1 }, o = {}) => {
+const fight = (units, traps = [], enc = foes({ orc: 2, goblin: 5, bones: 3 }), o = {}) => {
   const run = R.createRun(7); Object.assign(run.relics, o.relics); run.units = units; run.traps = traps; const seen = new Set(), B = createBattle(run, 11, enc); let i = 0;
   for (; i < (o.for ?? 200) * 60 && !B.over; i++) { B.update(1 / 60); for (const e of B.events) seen.add(e.type + (e.id ?? '')); o.each?.(B); B.events.length = 0; } return { B, run, seen };
 };
@@ -21,6 +22,10 @@ test('라운드: 60라운드 모두 적이 있고, 정예와 보스가 제자리
   assert.equal(TOTAL, 60); const run = R.createRun(3), want = 'fight fight fight elite fight fight fight fight elite boss'.split(' ');
   for (let r = 1; r <= 60; r++) { run.ch = Math.floor((r - 1) / ROWS); run.row = (r - 1) % ROWS; assert.equal(R.roundOf(run), r); assert.equal(R.typeOf(run), want[(r - 1) % 10]); const E = R.encounter(run), k = Object.keys(E.total); assert.ok(k.length); assert.equal(k.filter((x) => ENEMIES[x].boss).length, r % 10 ? 0 : 1); }
   assert.equal(new Set(CHAPTERS.flatMap((c) => c.bosses)).size, 6);
+});
+test('적은 전투 전부터 화면 안 오른쪽에 서고, 아군 자리나 함정 자리와 겹치지 않는다', () => {
+  for (let s = 0; s < 40; s++) for (let r = 1; r <= 60; r++) { const run = R.createRun(s); run.ch = Math.floor((r - 1) / ROWS); run.row = (r - 1) % ROWS; const E = R.encounter(run), B = createBattle(run, 1, E); assert.deepEqual(B.units.map((u) => [u.kind, u.x, u.y]), E.foes.map((f) => [f.kind, f.x, f.y])); assert.equal(B.total, E.foes.length);
+    for (const f of E.foes) assert.ok(f.x > R.LAND.x1 + RULES.trap.touch + 8 && f.x > R.ZONE.x1 && f.x <= 620 && f.y >= R.FIELD.y0 && f.y <= R.FIELD.y1, `${r}라운드 ${f.kind} ${f.x}`); assert.equal(new Set(E.foes.map((f) => `${f.x},${f.y}`)).size, E.foes.length); }
 });
 test('다트판은 10칸이고 다섯 직업이 두 칸씩, 함정 판도 다섯 가지가 두 칸씩', () => { const b = R.createRun(1).boards; for (const [l, ids] of [[b.unit, CLASSES], [b.trap, TRAP_IDS]]) { assert.equal(l.length, 10); for (const id of ids) assert.equal(l.filter((c) => c.id === id && c.g === 0).length, 2); } assert.deepEqual([...CLASSES].sort(), ['archer', 'assassin', 'healer', 'mage', 'shield']); });
 test('라운드마다 유닛 다트 3개와 함정 다트 2개. 다 던지면 배치로 넘어가고 더는 던질 수 없다', () => {
@@ -57,10 +62,10 @@ test('유물: 겹쳐 살 수 있고, 방패는 3개, 타일 상자는 1개까지
 test('수호의 방패: 전투를 시작할 때 최대 체력의 20%씩 보호막', () => { for (const k of [0, 1, 3]) { const { B } = fight([unit('shield')], [], undefined, { relics: { shield: k }, for: 0 }); near(B.units[0].ward, B.units[0].max * 0.2 * k); } });
 const wall = () => [unit('shield', 5, { job: undefined })];
 for (const id of TRAP_IDS) test(`${TRAPS[id].name}: 밟으면 터지고, 정해진 만큼만 쓰인다`, () => {
-  const saw = new Set(), { B, seen } = fight(wall(), [{ ...unit(id, 1), t: 'trap', x: 470, y: 254 }], { waves: [[0, { orc: 6 }], [6, { orc: 6 }]], total: {}, mul: 3 }, { for: 60, each: (b) => { for (const e of b.units) if (e.side) { if (e.frozen > 0) saw.add('ice'); if (e.slow > 0) saw.add('tar'); if (e.burn > 0) saw.add('fire'); if (e.vulnT > 0 || e.weakT > 0) saw.add('curse'); } } });
+  const saw = new Set(), { B, seen } = fight(wall(), [{ ...unit(id, 1), t: 'trap', x: 380, y: 254 }], foes({ orc: 12 }, 3), { for: 60, each: (b) => { for (const e of b.units) if (e.side) { if (e.frozen > 0) saw.add('ice'); if (e.slow > 0) saw.add('tar'); if (e.burn > 0) saw.add('fire'); if (e.vulnT > 0 || e.weakT > 0) saw.add('curse'); } } });
   assert.ok(seen.has('trap' + id)); assert.ok(B.traps[0].uses < RULES.trap.uses && B.traps[0].uses >= 0); if (TRAPS[id].dmg) assert.ok(B.dmg.get(B.traps[0].src) > 0); if (id !== 'spike') assert.ok(saw.has(id), [...saw].join());
 });
-test('딜미터기: 유닛과 함정의 피해를 더하면 적이 잃은 체력과 같다', () => { const all = new Map(), { B } = fight([unit('archer', 2), unit('mage', 2), unit('shield', 2)], [{ ...unit('spike', 2), t: 'trap', x: 470, y: 254 }], { waves: [[0, { orc: 5 }]], total: {}, mul: 2 }, { each: (b) => { for (const e of b.units) if (e.side) all.set(e.id, e.max - Math.max(0, e.hp)); } }); near([...B.dmg.values()].reduce((a, b) => a + b, 0) / [...all.values()].reduce((a, b) => a + b, 0), 1, 0.01); });
+test('딜미터기: 유닛과 함정의 피해를 더하면 적이 잃은 체력과 같다', () => { const all = new Map(), { B } = fight([unit('archer', 2), unit('mage', 2), unit('shield', 2)], [{ ...unit('spike', 2), t: 'trap', x: 380, y: 254 }], foes({ orc: 5 }, 2), { each: (b) => { for (const e of b.units) if (e.side) all.set(e.id, e.max - Math.max(0, e.hp)); } }); near([...B.dmg.values()].reduce((a, b) => a + b, 0) / [...all.values()].reduce((a, b) => a + b, 0), 1, 0.01); });
 test('모든 직업이 60라운드의 적과 끝까지 싸워도 멈추지 않는다', () => { const run = R.createRun(6); run.ch = 2; run.row = 19; for (const [j, J] of Object.entries(JOBS)) { const { B } = fight([unit(J.base, J.top ? 5 : 4, { job: j }), unit('shield', 3), unit('healer', 3)], [], R.encounter(run)); assert.ok(B.over, j); for (const u of B.units) assert.ok(Number.isFinite(u.hp + u.x + u.y), j); } });
 test('같은 시드는 같은 전투가 된다', () => { const go = () => { const { B } = fight([unit('archer', 1, { uid: 1 }), unit('assassin', 1, { uid: 2 })]); return JSON.stringify([B.t, B.over, B.units.map((u) => [u.kind, u.hp])]); }; assert.equal(go(), go()); });
 test('어느 때에 저장했다 이어도 똑같이 흘러간다', () => { let a = R.createRun(21), b = JSON.parse(JSON.stringify(a)); const step = (run) => { if (run.phase === 'dart') R.throwDart(run, run.left.unit ? 'unit' : 'trap', 0.3, 0.2); else if (run.phase === 'place') R.startWave(run); else if (run.phase === 'wave') R.settle(run, true); else if (run.phase === 'tile') R.putTile(run, 0, 3); else if (run.phase === 'shop') R.leaveShop(run); }; for (let i = 0; i < 150; i++) { step(a); step(b); b = JSON.parse(JSON.stringify(b)); assert.deepEqual(b, JSON.parse(JSON.stringify(a))); } assert.ok(R.roundOf(a) > 15); });

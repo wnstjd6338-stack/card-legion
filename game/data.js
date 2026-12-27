@@ -106,7 +106,7 @@ export const CYCLE = ['fight', 'fight', 'fight', 'elite', 'fight', 'fight', 'fig
 export const SHOP_EVERY = 5;
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..60. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.55, grow: 1.057, elite: 0.6, boss: 0.45, many: 2.4 };
+export const TUNE = { base: 0.52, grow: 1.055, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */

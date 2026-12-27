@@ -2,7 +2,7 @@
 import { createApp, setFrame } from '../engine/pixelcore.js';
 import * as font from '../engine/ui/font.js';
 import { act } from './stageart.js';
-import { pose, bodyOf, warmUp, GROUND, SMALL } from './art.js';
+import { pose, bodyOf, warmUp, GROUND } from './art.js';
 import { save, keep } from './store.js';
 import { CAMP, drawFire, drawLobby, drawTraits, drawSettings } from './lobby.js';
 import { createFx, createSound } from './fx.js';
@@ -34,7 +34,7 @@ function setAct(app, i) {
 }
 function newRun() { G.run = R.createRun(Number(Q.get('seed')) || (Date.now() & 0x7fffffff), save.traits); G.gained = 0; enterRun(); }
 /** 도전으로 들어간다. 싸우다 나간 전투는 배치부터 다시 */
-function enterRun() { const r = G.run; if (r.phase === 'wave') r.phase = 'place'; G.paused = false; S.drag.it = null; G.fx = createFx(); reset(); G.battle = null; G.view = 'run'; sound.play('pick'); persist(); }
+function enterRun() { const r = G.run; if (r.phase === 'wave') r.phase = 'place'; for (const o of [...r.units, ...r.traps]) R.place(r, o, o.x, o.y); G.paused = false; S.drag.it = null; G.fx = createFx(); reset(); G.battle = null; G.view = 'run'; sound.play('pick'); persist(); }
 function toLobby() { persist(); G.battle = null; G.view = 'title'; if (G.run && ended()) G.run = null; sound.play('pick'); }
 function startWave() { const r = G.run, enc = R.startWave(r); if (!enc) return; S.drag.it = null; G.fx = createFx(); G.battle = createBattle(r, r.seed + R.roundOf(r) * 31 + r.tries * 7, enc); G.call = 1.6; sound.play(enc.type === 'boss' ? 'boom' : 'bell'); persist(); }
 function settle() {
@@ -62,11 +62,11 @@ function drawUnit(r, u) {
   const dying = u.dead ? Math.min(1, u.deadT / 0.35) : 0;
   if (u.hide > 0 && Math.floor(G.t * 12) % 3) return;                              // 은신한 시프
   if (u.dead && u.deadT > 0.4 && Math.floor(u.deadT * 16) % 2) return;             // 쓰러진 뒤 깜빡이며 사라진다
-  const b = pose(u.look ?? u.kind, u.st.g ?? 0, { t: u.frozen > 0 ? 0 : G.t + u.id * 0.7, walk: u.moving ? u.walk : -1, swing: u.swing, face: u.face, down: dying, rage: u.kind === 'demon' && u.hp < u.max * 0.4, size: SMALL });
+  const b = pose(u.look ?? u.kind, u.st.g ?? 0, { t: u.frozen > 0 ? 0 : G.t + u.id * 0.7, walk: u.moving ? u.walk : -1, swing: u.swing, face: u.face, down: dying, rage: u.kind === 'demon' && u.hp < u.max * 0.4 });
   const x = Math.round(u.x - (u.kind === 'demon' ? 0 : u.face * dying * 4)), y = Math.round(u.y), z = depth(u.y);
   if (u.st.g === 5 && !u.st.clone && !u.dead) {                                     // 6성의 발밑에는 빛 고리가 돈다
-    r.fx.style({ blend: 'alpha' }); const k = 1 + 0.06 * Math.sin(G.t * 4 + u.id); r.fx.ellipse(x, y - 1, 14 * k, 6 * k, 0xff6088, 0.3); r.fx.ellipse(x, y - 1, 9, 4, 0xfce078, 0.28);
-    for (let i = 0; i < 6; i++) { const a = G.t * 1.8 + i * 1.047, h = ((G.t * 0.7 + i * 0.37) % 1) * 16; r.fx.rect(Math.round(x + Math.cos(a) * 14), Math.round(y - 2 + Math.sin(a) * 6 - h), 1, 2, i % 2 ? 0xfce078 : 0xff6088, 0.9 - h / 21); }
+    r.fx.style({ blend: 'alpha' }); const k = 1 + 0.06 * Math.sin(G.t * 4 + u.id); r.fx.ellipse(x, y - 1, 21 * k, 9 * k, 0xff6088, 0.3); r.fx.ellipse(x, y - 1, 13, 5, 0xfce078, 0.28);
+    for (let i = 0; i < 6; i++) { const a = G.t * 1.8 + i * 1.047, h = ((G.t * 0.7 + i * 0.37) % 1) * 26; r.fx.rect(Math.round(x + Math.cos(a) * 21), Math.round(y - 2 + Math.sin(a) * 8 - h), 2, 3, i % 2 ? 0xfce078 : 0xff6088, 0.9 - h / 34); }
   }
   if (u.st.clone) { const a = 0.72; r.fx.style({ blend: 'alpha' }); b.paint({ rect: (x0, y0, w, h, c) => r.fx.rect(x0, y0, w, h, c, a) }, x, y); return; }
   b.draw(r, x, y, z);
@@ -109,8 +109,8 @@ function drawTrap(r, z) {
     default: plate(0x481c74, 0x2c1848); q(-6, -2, 12, 1, 0xd49cfc); q(-6, 1, 12, 1, 0xd49cfc); q(-1, -3, 2, 6, 0xd49cfc); if (Math.floor(G.t * 3) % 2) { q(-5, -7, 1, 2, 0xd49cfc); q(5, -9, 1, 2, 0xd49cfc); }
   } b.style({ emis: 0 });
 }
-/** 배치를 기다리는 유닛 */
-const still = (u) => ({ id: u.uid, kind: u.id, look: u.job ?? u.id, x: u.x, y: u.y, face: 1, st: { g: u.g }, walk: 0, moving: false, swing: -1, flash: 0, dead: false, frozen: 0 });
+/** 전투를 기다리는 아군과 적 */
+const still = (u, i) => ({ id: u.uid ?? i, kind: u.id ?? u.kind, look: u.job ?? u.id ?? u.kind, x: u.x, y: u.y, face: u.kind ? -1 : 1, st: { g: u.g }, walk: 0, moving: false, swing: -1, flash: 0, dead: false, frozen: 0 });
 const cam = { x: 0, y: 0, shakeX: 0, shakeY: 0 };
 const scene = {
   camera: cam,
@@ -128,7 +128,7 @@ const scene = {
   render(r) {
     if (G.act < 0) return;
     if (G.view !== 'run') { drawFire(r, G.t); for (const u of CAMP) drawUnit(r, u); return; }
-    if (G.run.phase === 'place' && !throwing()) { for (const o of G.run.traps) drawTrap(r, { x: o.x, y: o.y, src: o }); for (const u of G.run.units) drawUnit(r, still(u)); }
+    if (G.run.phase === 'place' && !throwing()) { for (const o of G.run.traps) drawTrap(r, { x: o.x, y: o.y, src: o }); for (const u of [...G.run.units, ...R.encounter(G.run).foes].map(still)) drawUnit(r, u); }
     if (G.battle) {
       for (const z of G.battle.traps) drawTrap(r, z);
       for (const u of G.battle.units) drawUnit(r, u);
@@ -140,12 +140,12 @@ const scene = {
   },
   drawUi(u) {
     if (G.view !== 'run') return;
-    const bar = (x0, y0, h, big, hp, ward, mine) => { const w = big ? 20 : 12, x = Math.round(x0 - w / 2) - cam.x, y = Math.round(y0 - h - 5); u.rect(x - 1, y - 1, w + 2, 4, 0x14101c); u.rect(x, y, Math.max(1, Math.round(w * hp)), 2, mine ? 0x74c850 : 0xe85048); if (ward > 0) u.rect(x, y - 2, Math.max(1, Math.round(w * Math.min(1, ward))), 2, 0xa8d8fc); };
+    const bar = (x0, y0, h, big, hp, ward, mine) => { const w = big ? 26 : 16, x = Math.round(x0 - w / 2) - cam.x, y = Math.round(y0 - h - 5); u.rect(x - 1, y - 1, w + 2, 4, 0x14101c); u.rect(x, y, Math.max(1, Math.round(w * hp)), 2, mine ? 0x74c850 : 0xe85048); if (ward > 0) u.rect(x, y - 2, Math.max(1, Math.round(w * Math.min(1, ward))), 2, 0xa8d8fc); };
     if (!G.battle) return;
     for (const m of G.battle.units) {
       if (m.dead) continue; const h = bodyOf(m.look, m.st.g ?? 0).size;
       const marks = [[m.slow, 0x90a4e0], [m.poison, 0xa4e060], [m.burn, 0xf07040], [m.vulnT, 0xf088c0]].filter(([v]) => v > 0); if (m.side) marks.forEach(([, c], i) => { const x = Math.round(m.x - marks.length * 3 + i * 6), y = Math.round(m.y - h - 11); u.rect(x - 1, y - 1, 6, 6, 0x14101c); u.rect(x, y, 4, 4, c); });
-      if (!m.st.boss && (m.hp < m.max || m.ward > 0)) bar(m.x, m.y, h, h > 30, m.hp / m.max, m.ward / m.max, !m.side);
+      if (!m.st.boss && (m.hp < m.max || m.ward > 0)) bar(m.x, m.y, h, h > 50, m.hp / m.max, m.ward / m.max, !m.side);
     }
     for (const z of G.battle.traps) for (let i = 0; i < z.uses; i++) { u.rect(Math.round(z.x) - z.uses * 2 + i * 5 - 1, Math.round(z.y) + 6, 5, 5, 0x14101c); u.rect(Math.round(z.x) - z.uses * 2 + i * 5, Math.round(z.y) + 7, 3, 3, 0xf0c050); }
     if (save.nums) for (const n of G.fx.nums) font.draw(u, String(n.v), Math.round(n.x), Math.round(n.y - 14 * Math.min(1, n.t * 3)), { font: n.crit ? font.FONT_BOLD : font.FONT_TINY, color: n.c, outline: 0x14101c, align: 'center' });
@@ -159,7 +159,7 @@ function topBar() {
   text(CHAPTERS[r.ch].name, L, 7 + d, { color: C.gold, bold: true }); text(`${R.roundOf(r)} / ${TOTAL} 라운드`, L + 92, 7 + d); for (let i = 0; i < R.maxHearts(r); i++) { ctx.globalAlpha = i < r.hearts ? 1 : 0.2; ui.icon('hp', L + 190 + i * 14, 5 + d); } ctx.globalAlpha = 1; ui.icon('gold', L + 270, 5 + d); text(r.gold, L + 286, 7 + d, { color: C.gold });
   if (button(`x${save.speed}`, ...at([W - 126, 3, 30, 18], [W - 145, 2, 42, 28]))) cycleSpeed(); if (button(G.paused ? '계속' : '멈춤', ...at([W - 92, 3, 42, 18], [W - 99, 2, 47, 28]), G.paused ? { fill: '#8c4a2c' } : {})) G.paused = !G.paused; if (button('메뉴', ...at([W - 46, 3, 42, 18], [W - 49, 2, 47, 28]))) { toLobby(); return true; }
   S.drawRelics(r, L, y2); S.drawRounds(r, W - 178, y2 + 1); if (!B) return false;
-  const left = B.alive(1).length + B.waves.reduce((a, [, w]) => a + Object.values(w).reduce((p, q) => p + q, 0), 0), y = y2 + 24; text(`남은 적 ${left} / ${B.total}`, W - 10, y + 4, { align: 'right', size: 11 });
+  const y = y2 + 24; text(`남은 적 ${B.alive(1).length} / ${B.total}`, W - 10, y + 4, { align: 'right', size: 11 });
   if (B.boss && !B.boss.dead) { const b = B.boss; panel(220, y, 200, 24, { alpha: 0.9 }); text(b.st.name, 320, y + 3, { size: 11, align: 'center', color: C.bad }); rect(228, y + 16, 184, 4, C.ink); rect(228, y + 16, (184 * Math.max(0, b.hp)) / b.max, 4, '#e85048'); }
 }
 function drawEnd(win) {

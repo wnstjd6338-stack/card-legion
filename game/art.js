@@ -5,8 +5,6 @@ import { lord, D, FEET, MID } from './demon.js';
 import { materialId } from '../engine/pixelcore.js';
 
 export const CELL = 2;
-/** 전장에 서는 캐릭터의 크기 배율. 카드의 그림은 1배 */
-export const SMALL = 0.6;
 /** 캐릭터는 배경 조명에 물들지 않고 그린 색 그대로 보인다 */
 const FLAT = materialId({ unlit: true });
 const INK = 0x0c0a10, num = (s) => parseInt(s.slice(1), 16);
@@ -727,7 +725,7 @@ export const RAMPS = (() => {
   return [[...s]];
 })();
 
-export const bodyOf = (kind, g = 0) => ({ size: Math.round((kind === 'demon' ? 124 : (spec(kind, g).rows + 1) * CELL) * SMALL) });
+export const bodyOf = (kind, g = 0) => ({ size: kind === 'demon' ? 124 : (spec(kind, g).rows + 1) * CELL });
 
 /**
  * 한 순간의 모습. swing: -1 또는 0..1 (0.45에 명중), walk: -1 또는 0..1, down: 0..1 쓰러짐, rage: 마왕의 분노

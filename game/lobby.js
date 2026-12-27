@@ -44,7 +44,7 @@ export function drawLobby(o) {
   panel(0, 334, W, 26, { alpha: 0.85 });
   text(save.best ? `최고 기록 ${save.best} / ${TOTAL} 라운드${save.clears ? ` · 마왕 격파 ${save.clears}회` : ''}` : '다트를 던져 유닛과 함정을 얻고, 다트판을 키워 마왕을 쓰러뜨리세요', 10, 342, { size: 11, color: C.dim });
   if (!canSave) text('이 창에서는 기록이 저장되지 않습니다', W - 10, 342, { size: 11, color: C.bad, align: 'right' });
-  for (const u of CAMP) if (ui.inside(u.x - 12, u.y - 30, 24, 32)) ui.tip(UNITS[u.kind].name, UNITS[u.kind].desc, u.x, u.y - 30);
+  for (const u of CAMP) if (ui.inside(u.x - 14, u.y - 44, 28, 46)) ui.tip(UNITS[u.kind].name, UNITS[u.kind].desc, u.x, u.y - 46);
 }
 
 function frame(title, back) {
