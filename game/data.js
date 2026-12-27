@@ -67,6 +67,8 @@ export const RELICS = {
   hp: { name: '거인의 심장', color: '#84243c', cost: 30, desc: '모든 아군 최대 체력 +10%' },
   atk: { name: '전사의 검', color: '#8c5c2c', cost: 30, desc: '모든 아군 공격력 +10%' },
   luck: { name: '네잎클로버', color: '#3c6c34', cost: 25, desc: '행운 +5%. 더 좋은 등급의 타일이 조금 더 자주 나온다' },
+  double: { name: '쌍둥이 과녁', color: '#8c6420', cost: 25, max: 5, desc: 'x2 칸에 꽂힐 확률 +5%' },
+  triple: { name: '세쌍둥이 과녁', color: '#8c2c34', cost: 30, max: 5, desc: 'x3 칸에 꽂힐 확률 +3%' },
   offer: { name: '타일 상자', color: '#6c4890', cost: 60, max: 1, desc: '라운드가 끝날 때 고를 수 있는 타일 +1' },
 };
 export const RELIC_IDS = Object.keys(RELICS);
@@ -130,7 +132,7 @@ export const TRAITS = {
 export const SOULS = { elite: 1, boss: 3 };
 
 export const RULES = {
-  hearts: 3, darts: { unit: 3, trap: 2 }, spread: 0.42, up: 0.1,            // spread = 다트가 흩어지는 반지름 (판의 반지름이 1), up = 같은 타일을 겹칠 때마다 오르는 능력치
+  hearts: 3, darts: { unit: 3, trap: 2 }, x2: 0.1, x3: 0.05, up: 0.1,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
   tiles: 3, trapTile: 0.3, luckCap: 0.5, enrageAt: 60,                      // trapTile = 제시되는 타일이 함정일 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
   gold: { fight: 12, elite: 22, boss: 45, round: 0.4 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율

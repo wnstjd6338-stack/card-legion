@@ -63,22 +63,25 @@ export const dartsOf = (run, t) => RULES.darts[t] + count(run, t === 'unit' ? 'd
 function ready(run) { run.phase = 'dart'; run.units = []; run.traps = []; run.stuck = []; run.last = null; run.left = { unit: dartsOf(run, 'unit'), trap: dartsOf(run, 'trap') }; }
 /** 판의 (x, y) (반지름 1, 가운데 0, 위쪽이 -y)가 몇 번째 칸인가. 0번 칸의 가운데가 맨 위다 */
 export function cellAt(run, t, x, y) { const n = run.boards[t].length; return Math.floor(((Math.atan2(x, -y) / (Math.PI * 2) + 1 + 0.5 / n) % 1) * n); }
-/** (x, y)를 겨눠 다트를 던진다. 겨눈 곳 둘레 RULES.spread 안의 아무 데나 꽂히고, 판 밖으로는 나가지 않는다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
- *  { x, y = 판에 붙은 자리(판과 함께 돈다), sx, sy = 화면의 자리, cell, item } */
-export function throwDart(run, t, x, y, turn = 0) {
-  if (run.phase !== 'dart' || !run.left[t]) return null; run.left[t]--; [x, y] = aimAt(x, y);
-  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)) * RULES.spread, sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d, w = turn * Math.PI * 2, px = sx * Math.cos(w) + sy * Math.sin(w), py = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, px, py), l = t === 'unit' ? run.units : run.traps, item = { ...run.boards[t][cell], uid: run.uid++ };
-  l.push(item); seat(run, item); const dart = { t, x: px, y: py, cell, uid: item.uid }; run.stuck.push(dart); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, sx, sy, item };
+/** 두 배, 세 배 칸에 꽂힐 확률 */
+export const chanceOf = (run) => ({ x2: RULES.x2 + count(run, 'double') * 0.05, x3: RULES.x3 + count(run, 'triple') * 0.03 });
+/** 두 배 칸은 two부터 판 끝까지, 세 배 칸은 from부터 to까지 (반지름). 다트가 판에 고르게 꽂히므로 넓이가 곧 확률이다 */
+export function ringsOf(run) { const { x2, x3 } = chanceOf(run); return { two: Math.sqrt(1 - x2), from: Math.sqrt(0.2), to: Math.sqrt(0.2 + x3) }; }
+/** 다트를 던진다. 판의 아무 데나 고르게 꽂히고, 두 배와 세 배 칸이면 같은 것이 그만큼 나온다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
+ *  { x, y = 판에 붙은 자리(판과 함께 돈다), sx, sy = 화면의 자리, cell, item, n = 나온 수 } */
+export function throwDart(run, t, turn = 0) {
+  if (run.phase !== 'dart' || !run.left[t]) return null; run.left[t]--;
+  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)), sx = Math.cos(a) * d, sy = Math.sin(a) * d, w = turn * Math.PI * 2, x = sx * Math.cos(w) + sy * Math.sin(w), y = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, x, y), g = ringsOf(run), n = d >= g.two ? 2 : d >= g.from && d < g.to ? 3 : 1, dart = { t, x, y, cell, uid: run.uid };
+  let item; for (let i = 0; i < n; i++) { item = { ...run.boards[t][cell], uid: run.uid++ }; (t === 'unit' ? run.units : run.traps).push(item); seat(run, item); }
+  run.stuck.push(dart); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, sx, sy, item, n };
 }
-/** 겨눌 수 있는 곳: 흩어져도 판을 벗어나지 않는 자리 */
-export function aimAt(x, y) { const k = Math.min(1, (1 - RULES.spread) / (Math.hypot(x, y) || 1)); return [x * k, y * k]; }
 
 // ---- 배치 ----------------------------------------------------------------------------------------------------------
 /** 알아서 서는 자리: 창병은 앞, 도적은 그 옆, 나머지는 뒤 */
 function seat(run, it) {
   if (it.t === 'trap') { const i = run.traps.indexOf(it); return void ([it.x, it.y] = clamp(LAND, 376 - (Math.floor(i / 3) % 4) * 52 + (i % 3 ? 26 : 0), 254 + [0, -25, 25][i % 3])); }
   const row = it.id === 'shield' ? 0 : it.id === 'assassin' ? 1 : 2, l = run.units.filter((u) => (u.id === 'shield' ? 0 : u.id === 'assassin' ? 1 : 2) === row), i = l.indexOf(it);
-  [it.x, it.y] = clamp(ZONE, [250, 190, 126][row] - Math.floor(i / 3) * 42 - (i % 3 ? 0 : 16), 254 + [0, -30, 32][i % 3]);
+  [it.x, it.y] = clamp(ZONE, [250, 190, 126][row] - (Math.floor(i / 3) % 3) * 42 - Math.floor(i / 9) * 14 - (i % 3 ? 0 : 16), 254 + [0, -30, 32][i % 3]);
 }
 export function place(run, it, x, y) { if (run.phase !== 'place' && run.phase !== 'dart') return false; [it.x, it.y] = clamp(it.t === 'trap' ? LAND : ZONE, x, y); return true; }
 

@@ -119,7 +119,7 @@ const scene = {
     setAct(app, G.view === 'run' ? G.run.ch : 0);
     if (Q.get('auto') && (G.botT -= dt) < 0) { G.botT = 0.4; if (G.view !== 'run') newRun(); else if (!ended() && !G.battle) { bot.manage(G.run); reset(); startWave(); } }
     if (G.view !== 'run' || ended()) { G.fx.update(dt); return; }
-    const r = G.run, item = halted() ? null : fly(r, dt); if (item) { sound.play('hit'); sound.play(['pick', 'pick', 'up1', 'up2', 'up3', 'win'][item.g]); say(`${R.titleOf(item)}!`); }
+    const r = G.run; for (const { item, n } of halted() ? [] : fly(r, dt)) { sound.play('hit'); if (n > 1) sound.play('win'); sound.play(['pick', 'pick', 'up1', 'up2', 'up3', 'win'][item.g]); say(`${R.titleOf(item)}${n > 1 ? ` x${n}` : ''}!`); }
     if (halted() || !G.battle) G.fx.update(dt);
     else for (let i = 0; i < save.speed && G.battle; i++) { G.battle.update(dt); G.fx.take(G.battle.events, sound.play); G.fx.update(dt); if (G.battle.over?.t > 1.1) settle(); }
     if (r.ch === CHAPTERS.length - 1) warmUp();

@@ -7,7 +7,7 @@ const worth = (c) => GRADE_MUL[c.g] * (1 + RULES.up * c.up);
 /** 전투가 시작될 때까지 할 수 있는 일을 모두 한다. skill 0 = 아무렇게나, 1 = 타일과 유물을 생각하며. 판이 돌고 있어 다트는 언제나 운이다 */
 export function manage(run, skill = 1, rng = Math.random) {
   for (let i = 0; i < 99; i++) {
-    if (run.phase === 'dart') { const t = run.left.unit ? 'unit' : 'trap'; R.throwDart(run, t, 0, -1, rng()); }
+    if (run.phase === 'dart') { const t = run.left.unit ? 'unit' : 'trap'; R.throwDart(run, t, rng()); }
     else if (run.phase === 'tile') tile(run, skill, rng);
     else if (run.phase === 'shop') shop(run, skill);
     else return;
@@ -21,4 +21,4 @@ function tile(run, skill, rng) {
     if (!best || s > best.s) best = { s, k, i };
   })); if (best.s > 0) R.putTile(run, best.k, best.i); else R.skipTile(run);
 }
-function shop(run, skill) { const like = ['dart', 'shield', 'offer', 'atk', 'hp', 'trapdart', 'luck'], l = run.shop.list.map((s, i) => [skill ? like.indexOf(s.id) : i, i]).sort((a, b) => a[0] - b[0]); for (const [, i] of l) R.buy(run, i); R.leaveShop(run); }
+function shop(run, skill) { const like = ['dart', 'shield', 'offer', 'atk', 'hp', 'triple', 'double', 'trapdart', 'luck'], l = run.shop.list.map((s, i) => [skill ? like.indexOf(s.id) : i, i]).sort((a, b) => a[0] - b[0]); for (const [, i] of l) R.buy(run, i); R.leaveShop(run); }
