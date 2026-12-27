@@ -52,6 +52,9 @@ export function putTile(run, k, i) {
   const tile = run.offer?.[k]; if (run.phase !== 'tile' || !tile || !run.boards[tile.t][i]) return null; const what = effectAt(run, tile, i), l = run.boards[tile.t];
   if (what === 'up') l[i] = { ...l[i], up: l[i].up + 1 }; else l[i] = { ...tile, up: what === 'rise' ? l[i].up : 0 }; onward(run); return what;
 }
+/** 제시된 타일을 모두 새로 뽑는다. 라운드마다 한 번, 유물마다 한 번 더 */
+export function reroll(run) { if (run.phase !== 'tile' || !(run.rerolls > 0)) return false; run.rerolls--; deal(run); return true; }
+const deal = (run) => { run.offer = Array.from({ length: RULES.tiles + count(run, 'offer') }, () => newTile(run)); };
 export function skipTile(run) { if (run.phase !== 'tile') return false; onward(run); return true; }
 function onward(run) { run.offer = null; if (run.last?.win && roundOf(run) % SHOP_EVERY === 0) { run.phase = 'shop'; run.shop = { n: -(run.traits.reroll ?? 0), list: stock(run) }; } else next(run); }
 /** 이겼으면 다음 라운드, 졌으면 같은 라운드를 처음부터 */
@@ -67,11 +70,19 @@ export function cellAt(run, t, x, y) { const n = run.boards[t].length; return Ma
 export const chanceOf = (run) => ({ x2: RULES.x2 + count(run, 'double') * 0.05, x3: RULES.x3 + count(run, 'triple') * 0.03 });
 /** 두 배 칸은 two부터 판 끝까지, 세 배 칸은 from부터 to까지 (반지름). 다트가 판에 고르게 꽂히므로 넓이가 곧 확률이다 */
 export function ringsOf(run) { const { x2, x3 } = chanceOf(run); return { two: Math.sqrt(1 - x2), from: Math.sqrt(0.2), to: Math.sqrt(0.2 + x3) }; }
-/** 다트를 던진다. 판의 아무 데나 고르게 꽂히고, 두 배와 세 배 칸이면 같은 것이 그만큼 나온다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
+/** (x, y)를 겨눴을 때 두 배, 세 배 칸에 꽂힐 확률. 흩어지는 동그라미 안을 고르게 재 본다 */
+export function chanceAt(run, [x, y]) {
+  const g = ringsOf(run); let all = 0, x2 = 0, x3 = 0;
+  for (let i = 0; i < 600; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.5) / 600) * RULES.spread, q = Math.hypot(x + Math.cos(a) * d, y + Math.sin(a) * d); if (q > 1) continue; all++; if (q >= g.two) x2++; else if (q >= g.from && q < g.to) x3++; }
+  return { x2: x2 / all, x3: x3 / all };
+}
+/** 다트를 던진다. aim = 겨눈 자리 [x, y]: 그 둘레 RULES.spread 안에 꽂힌다. 겨누지 않으면 판의 아무 데나 고르게 꽂힌다.
+ *  두 배와 세 배 칸이면 같은 것이 그만큼 나온다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
  *  { x, y = 판에 붙은 자리(판과 함께 돈다), sx, sy = 화면의 자리, cell, item, n = 나온 수 } */
-export function throwDart(run, t, turn = 0) {
+export function throwDart(run, t, turn = 0, aim = null) {
   if (run.phase !== 'dart' || !run.left[t]) return null; run.left[t]--;
-  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)), sx = Math.cos(a) * d, sy = Math.sin(a) * d, w = turn * Math.PI * 2, x = sx * Math.cos(w) + sy * Math.sin(w), y = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, x, y), g = ringsOf(run), n = d >= g.two ? 2 : d >= g.from && d < g.to ? 3 : 1, dart = { t, x, y, cell, uid: run.uid };
+  let sx, sy; do { const a = rnd(run) * Math.PI * 2, r = Math.sqrt(rnd(run)) * (aim ? RULES.spread : 1); sx = (aim?.[0] ?? 0) + Math.cos(a) * r; sy = (aim?.[1] ?? 0) + Math.sin(a) * r; } while (Math.hypot(sx, sy) > 1);      // 판 밖이면 다시
+  const d = Math.hypot(sx, sy), w = turn * Math.PI * 2, x = sx * Math.cos(w) + sy * Math.sin(w), y = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, x, y), g = ringsOf(run), n = d >= g.two ? 2 : d >= g.from && d < g.to ? 3 : 1, dart = { t, x, y, cell, uid: run.uid };
   let item; for (let i = 0; i < n; i++) { item = { ...run.boards[t][cell], uid: run.uid++ }; (t === 'unit' ? run.units : run.traps).push(item); seat(run, item); }
   run.stuck.push(dart); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, sx, sy, item, n };
 }
@@ -123,5 +134,5 @@ export function settle(run, win, kills = 0, stolen = 0) {
   if (run.phase !== 'wave') return; const type = typeOf(run), gold = win ? Math.round(RULES.gold[type] + roundOf(run) * RULES.gold.round) : 0; run.kills += kills; run.gold += gold + stolen;
   if (!win) { run.hearts--; run.tries++; if (run.hearts <= 0) { run.phase = 'over'; return; } }
   else { if (roundOf(run) === TOTAL) { run.phase = 'clear'; return; } if (type === 'boss') run.hearts = Math.min(maxHearts(run), run.hearts + 1); }
-  run.last = { win, gold, stolen }; run.offer = Array.from({ length: RULES.tiles + count(run, 'offer') }, () => newTile(run)); run.phase = 'tile';
+  run.last = { win, gold, stolen }; deal(run); run.rerolls = 1 + count(run, 'again'); run.phase = 'tile';
 }

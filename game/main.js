@@ -34,7 +34,7 @@ function setAct(app, i) {
 }
 function newRun() { G.run = R.createRun(Number(Q.get('seed')) || (Date.now() & 0x7fffffff), save.traits); G.gained = 0; enterRun(); }
 /** 도전으로 들어간다. 싸우다 나간 전투는 배치부터 다시 */
-function enterRun() { const r = G.run; if (r.phase === 'wave') r.phase = 'place'; for (const o of [...r.units, ...r.traps]) R.place(r, o, o.x, o.y); G.paused = false; S.drag.it = null; G.fx = createFx(); reset(); G.battle = null; G.view = 'run'; sound.play('pick'); persist(); }
+function enterRun() { const r = G.run; if (r.phase === 'wave') r.phase = 'place'; r.rerolls ??= 1; for (const o of [...r.units, ...r.traps]) R.place(r, o, o.x, o.y); G.paused = false; S.drag.it = null; G.fx = createFx(); reset(); G.battle = null; G.view = 'run'; sound.play('pick'); persist(); }
 function toLobby() { persist(); G.battle = null; G.view = 'title'; if (G.run && ended()) G.run = null; sound.play('pick'); }
 function startWave() { const r = G.run, enc = R.startWave(r); if (!enc) return; S.drag.it = null; G.fx = createFx(); G.battle = createBattle(r, r.seed + R.roundOf(r) * 31 + r.tries * 7, enc); G.call = 1.6; sound.play(enc.type === 'boss' ? 'boom' : 'bell'); persist(); }
 function settle() {
@@ -42,7 +42,7 @@ function settle() {
   if (win) { const s = SOULS[type] ?? 0; save.souls += s; G.gained += s; save.best = Math.max(save.best, round); if (r.hearts > hearts) say('보스 격파! 목숨을 하나 되찾았습니다'); if (r.phase === 'clear') save.clears++; } persist();
 }
 function tileAct(o) {
-  const r = G.run; if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], what = R.putTile(r, ...o); if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `${R.nameOf(r.boards[tile.t][o[1]])}! 능력치 +10%` : `${R.nameOf(tile)} 타일을 판에 놓았습니다`); }
+  const r = G.run; if (o === 'reroll') { if (R.reroll(r)) sound.play('leap'); return persist(); } if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], what = R.putTile(r, ...o); if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `${R.nameOf(r.boards[tile.t][o[1]])}! 능력치 +10%` : `${R.nameOf(tile)} 타일을 판에 놓았습니다`); }
   save.guide = false; if (r.phase === 'shop') sound.play('bell'); reset(); persist();
 }
 function shopAct(o) { const r = G.run; if (o === 'leave') { R.leaveShop(r); reset(); sound.play('pick'); } else if (o === 'restock') { if (R.restock(r)) sound.play('leap'); } else if (R.buy(r, o)) sound.play('heal'); persist(); }

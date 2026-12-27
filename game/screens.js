@@ -1,7 +1,7 @@
 // 전투 밖의 화면: 다트 던지기, 배치, 타일 고르기, 상점. 그리고 위쪽의 유물 줄과 딜미터기.
 import { ROWS, NODES, RULES, RELICS, UNITS, JOBS, TRAPS, GRADES, starsOf, GRADE_COLORS, ENEMIES } from './data.js';
 import * as R from './rules.js';
-import { D, CX, CY, drawBoard, drawFly, ready, toss, spotOf, cellUnder, pips } from './darts.js';
+import { D, CX, CY, drawBoard, drawFly, ready, toss, target, aim, cellUnder, pips } from './darts.js';
 import { portrait } from './art.js';
 import { drawCat } from './cat.js';
 import { save, keep } from './store.js';
@@ -47,15 +47,15 @@ function tabs(run, y, darts) { [['unit', '유닛 판'], ['trap', '함정 판']].
 // ---- 다트 ----------------------------------------------------------------------------------------------------------
 /** 던졌으면 'throw' */
 export function drawDarts(run, t) {
-  shade(0.5); const y = up(), l = run.boards[D.view], hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity; let out = null; drawBoard(run, l, t, Object.fromEntries(hits.map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot);
-  tabs(run, y, true); if (ready(run) && spotOf()) { ui.point(); if (ptr.click) { toss(run); out = 'throw'; } } drawFly();
+  shade(0.5); const y = up(), l = run.boards[D.view], hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity, spot = target(run); let out = null; drawBoard(run, l, t, Object.fromEntries(hits.map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot, spot && R.chanceAt(run, spot));
+  tabs(run, y, true); if (spot && aim(run, t, spot)) out = 'throw'; drawFly();
   const at = hits.at(-1)?.cell ?? -1, top = y + 36, row = (all, a, name) => { const list = all.filter((it) => it.uid < soon), step = Math.min(30, 270 / Math.max(1, list.length - 1)); text(name, PX + 8, a + 4, { size: 11, color: C.gold }); list.forEach((c, i) => { const x = PX + 40 + Math.round(i * step); ui.well(x, a, 28, 34, colorOf(c)); ui.thumb(c, x + 1, a + 1, 26, 32); if (ui.inside(x, a, i < list.length - 1 ? step : 28, 34)) { ui.point(true); ui.tip(R.titleOf(c), R.descOf(c), x + 14, a - 4, colorOf(c), c.t === 'unit' ? [R.statsOf(run, c), null] : null); } }); };
   panel(PX, top, PW, 86, { alpha: 0.92 }); row(run.units, top + 6, '유닛'); row(run.traps, top + 46, '함정');
   panel(PX, top + 92, PW, 112, { alpha: 0.92 }); if (at >= 0) info(run, l[at], PX + 12, top + 101, PW - 24); else foes(run, PX + 12, top + 101);
   // 남은 다트: 던질 때마다 하나씩 사라진다
   const n = run.left[D.view], b = top + 208; ctx.globalAlpha = 0.55; rect(PX + 62, b, 180, 30, C.ink); ctx.globalAlpha = 1; for (let i = 0; i < n; i++) ui.icon(D.view === 'unit' ? 'dart' : 'trapdart', Math.round(PX + 66 + i * Math.min(30, 144 / Math.max(1, n - 1))), b + 1, 2);
   if (button('일괄 투척', PX + PW - 98, b, 98, 30, { off: !ready(run), fill: '#a04828' })) { toss(run, true); out = 'throw'; }
-  cat(PX + 22, 356, t, save.guide && (D.view === 'unit' ? '판을 눌러 던져 봐! x2 칸이면 둘이 나와.' : '이번엔 함정이야. 적이 밟는 순간 터져!'), 268); return out;
+  cat(PX + 22, 356, t, save.guide && (D.view === 'unit' ? ui.touch ? '누른 채 겨누고 떼서 던져! 노란 띠는 x2야.' : '노란 띠를 겨눠 던져 봐! x2면 둘이 나와.' : '이번엔 함정이야. 적이 밟는 순간 터져!'), 268); return out;
 }
 const foeTip = (k, x, y) => ui.tip(ENEMIES[k].name, ENEMIES[k].boss ? '보스' : ENEMIES[k].elite ? '정예' : '일반 몬스터', x, y);
 /** 이번 라운드의 적 */
@@ -81,16 +81,16 @@ export function drawPlace(run, t) {
 // ---- 타일 고르기 ------------------------------------------------------------------------------------------------------
 /** at = 고른 타일, drag = 그 타일을 끌고 있는가 */
 export const T = { at: 0, drag: false };
-/** 카드를 끌어 판의 칸에 놓는다. 놓은 [타일, 칸], 'skip' 또는 null */
+/** 카드를 끌어 판의 칸에 놓는다. 놓은 [타일, 칸], 'reroll', 'skip' 또는 null */
 export function drawTiles(run, t) {
   shade(0.6); const l = run.offer, y = up(), w = l.length > 3 ? 84 : 112, spot = (i) => [PX + i * (w + 3.4), y + 18, w, 100]; let out = null; if (ptr.click) l.forEach((_, i) => { if (ui.inside(...spot(i))) { T.at = i; T.drag = true; } });
   const tile = l[T.at], cells = run.boards[tile.t], at = cellUnder(run), glow = {}; D.view = tile.t; cells.forEach((_, i) => { if (R.effectAt(run, tile, i) !== 'swap') glow[i] = C.good; }); if (at >= 0) glow[at] = '#fff4c0'; drawBoard(run, cells, t, glow);
-  text(run.last.win ? `승리! 금화 +${run.last.gold + run.last.stolen}` : '패배... 목숨을 하나 잃었습니다', PX + 2, y, { color: run.last.win ? C.gold : C.bad }); text('카드를 끌어 판에 놓으세요', PX + PW - 2, y, { align: 'right', size: 11, color: C.dim });
+  text(run.last.win ? `승리! 금화 +${run.last.gold + run.last.stolen}` : '패배... 목숨을 하나 잃었습니다', PX + 2, y, { color: run.last.win ? C.gold : C.bad }); text(T.drag ? '칸 위에서 놓으면 바뀝니다' : '카드를 끌어 초록 칸에 겹치면 강해집니다', PX + PW - 2, y, { align: 'right', size: 11, color: C.dim });
   l.forEach((c, i) => { ctx.globalAlpha = T.drag && i === T.at ? 0.4 : 1; card(run, c, ...spot(i), i === T.at); ctx.globalAlpha = 1; });
-  const py = y + 124; panel(PX, py, PW, 124, { alpha: 0.95 });
+  const py = y + 124; panel(PX, py, PW, 118, { alpha: 0.95 });
   if (at >= 0) { const c = cells[at], what = R.effectAt(run, tile, at), now = what === 'up' ? { ...c, up: c.up + 1 } : { ...tile, up: what === 'rise' ? c.up : 0 }; text({ up: '같은 타일: 능력치 +10%', rise: '더 좋은 타일로! 강화는 그대로 이어진다', swap: `${R.nameOf(c)} ${starsOf(c.g)} 칸을 없애고 바꾼다` }[what], PX + 12, py + 9, { size: 11, color: what === 'swap' ? '#f0b070' : C.good }); info(run, now, PX + 12, py + 23, PW - 24, tile.t === 'unit' ? c : null); } else info(run, tile, PX + 12, py + 12, PW - 24);
-  const b = py + 130; if (!save.guide) { text(T.drag ? '칸 위에서 놓으면 바뀝니다' : '카드를 끌어 왼쪽 판의 칸에 놓으세요', PX + 62, b + 4, { size: 11 }); text('초록 칸에 겹치면 더 강해집니다', PX + 62, b + 18, { size: 11, color: C.good }); }
-  if (button('건너뛰기', PX + PW - 82, ui.touch ? b : b + 5, 82, ui.touch ? 32 : 24, { off: T.drag })) out = 'skip'; cat(PX + 22, 356, t, save.guide && '타일을 끌어서 판의 칸에 놓아 봐! 초록 칸에 겹치면 +10%야.', 184);
+  const b = py + 121, h = ui.touch ? 28 : 25, left = run.rerolls; if (button(`다시 뽑기 (${left})`, PX + PW - 200, b, 112, h, { off: T.drag || !left, fill: '#2c6478' })) out = 'reroll'; if (button('건너뛰기', PX + PW - 82, b, 82, h, { off: T.drag })) out = 'skip';
+  cat(PX + 22, 356, t, save.guide && '마음에 안 들면 다시 뽑을 수도 있어!', 268);
   if (T.drag) { ui.point(true); const x = Math.round(ptr.x) - 24, yy = Math.round(ptr.y) - (ui.touch ? 62 : 26); panel(x, yy, 48, 52, { fill: C.panel2, edge: colorOf(tile), alpha: 0.95, glow: true }); ui.thumb(tile, x + 3, yy + 3, 42, 46); if (ptr.up || !ptr.held) { T.drag = false; if (ptr.up && at >= 0) out = [T.at, at]; } }
   if (out) T.at = 0; return out;
 }
