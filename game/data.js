@@ -56,6 +56,14 @@ export const SETS = {
 };
 export const SET_IDS = Object.keys(SETS);
 
+/** 족보: 이번 라운드에 던진 유닛 다트가 꽂힌 칸의 직업으로 센다. 조건이 맞은 것은 모두 함께 켜진다. 뒤로 갈수록 크게 알린다 */
+export const HANDS = {
+  triple: { name: '트리플', color: '#f0b040', v: 1.5, gain: '공격력 +50%', desc: '같은 직업에 다트 3발. 이번 라운드 동안 그 직업의 공격력 +50%' },
+  straight: { name: '스트레이트', color: '#58c8f0', ward: 0.3, as: 1.3, gain: '모두 보호막, 공격 속도 +30%', desc: '다섯 직업에 모두 한 발씩. 모든 아군이 최대 체력의 30%만큼 보호막을 얻고 공격 속도 +30%' },
+  house: { name: '풀하우스', color: '#c078f8', gain: '모든 유닛 별 +1', desc: '트리플에 다른 직업 2발. 이번 라운드의 모든 유닛 별 +1 (6성까지)' },
+  four: { name: '포카드', color: '#ff5c70', hp: 5, atk: 3, gain: '거대 유닛 등장', desc: '같은 직업에 다트 4발. 체력 5배, 공격력 3배의 거대한 유닛이 하나 더 나온다' },
+};
+
 const pc = (v) => `${Math.round(v * 100)}%`, sec = (v) => `${Number(v.toFixed(1))}초`;
 /** 함정. 전투 전에 길에 놓고, 적이 밟으면 둘레 r 안의 적 모두에게 걸린다. RULES.trap.uses번 쓰면 부서진다. dmg가 있으면 v는 피해, 없으면 지속 시간(초) */
 export const TRAPS = {
@@ -69,7 +77,7 @@ export const TRAP_IDS = Object.keys(TRAPS);
 /** 함정 등급마다 지속 시간에 곱하는 값 (피해는 GRADE_MUL을 쓴다) */
 export const TRAP_TIME = [1, 1.2, 1.45, 1.75, 2.1];
 
-/** 유물: 상점에서만 산다. 겹쳐 살 수 있고 산 만큼 더해진다. max = 살 수 있는 수 (없으면 제한 없음). cost = 첫 가격 */
+/** 유물: 상점에서만 산다. legend = 보스를 이기면 고르는 전설 유물 (상점에는 없고 하나씩만). 겹쳐 살 수 있고 산 만큼 더해진다. max = 살 수 있는 수 (없으면 제한 없음). cost = 첫 가격 */
 export const RELICS = {
   dart: { name: '여분의 다트', color: '#a04838', cost: 70, desc: '라운드마다 유닛 다트 +1' },
   trapdart: { name: '사냥꾼의 다트', color: '#3c7450', cost: 45, desc: '라운드마다 함정 다트 +1' },
@@ -81,8 +89,13 @@ export const RELICS = {
   triple: { name: '세쌍둥이 과녁', color: '#8c2c34', cost: 30, max: 5, desc: 'x3 칸에 꽂힐 확률 +3%' },
   again: { name: '운명의 주사위', color: '#2c6478', cost: 35, desc: '타일을 고를 때 다시 뽑기 +1회' },
   offer: { name: '타일 상자', color: '#6c4890', cost: 60, max: 1, desc: '라운드가 끝날 때 고를 수 있는 타일 +1' },
+  echodart: { legend: true, name: '메아리 다트', color: '#2c4c9c', desc: 'x3 칸에 꽂히면 다트를 하나 돌려받는다' },
+  oneway: { legend: true, name: '외길', color: '#8c3c24', desc: '유닛 판에 직업이 두 종류 이하면 모든 유닛 별 +1' },
+  glass: { legend: true, name: '유리 군단', color: '#3c7c8c', desc: '모든 아군의 공격력 2배. 대신 체력이 절반' },
+  trapper: { legend: true, name: '함정 장인', color: '#5c4c2c', desc: '함정이 부서지지 않고 전투 내내 계속 터진다' },
+  gambler: { legend: true, name: '도박사의 손', color: '#6c2470', desc: '모든 족보에 필요한 다트가 한 발 줄어든다' },
 };
-export const RELIC_IDS = Object.keys(RELICS);
+export const RELIC_IDS = Object.keys(RELICS).filter((id) => !RELICS[id].legend), LEGEND_IDS = Object.keys(RELICS).filter((id) => RELICS[id].legend);
 
 /** 타일 등급이 나올 확률: [라운드, 1성부터 6성까지]. 사이의 라운드는 이어서 계산한다 */
 export const TILE_ODDS = [[1, [0.8, 0.18, 0.02, 0, 0, 0]], [20, [0.42, 0.34, 0.17, 0.06, 0.01, 0]], [40, [0.15, 0.3, 0.3, 0.17, 0.07, 0.01]], [60, [0.05, 0.17, 0.3, 0.27, 0.16, 0.05]]];
@@ -119,7 +132,7 @@ export const CYCLE = ['fight', 'fight', 'fight', 'elite', 'fight', 'fight', 'fig
 export const SHOP_EVERY = 5;
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..60. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.57, grow: 1.081, elite: 0.6, boss: 0.45, many: 2.4 };
+export const TUNE = { base: 0.5, grow: 1.107, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */
@@ -148,5 +161,6 @@ export const RULES = {
   gold: { fight: 12, elite: 22, boss: 45, round: 0.4 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율
   edit: { drop: 50, copy: 100 }, cells: [5, 15],                            // 상점에서 다트판의 칸을 지우는 값과 복사하는 값, 한 판에 남길 수 있는 칸 수의 범위
+  legends: 3,                                                               // 한 도전에 가질 수 있는 전설 유물
   trap: { uses: 3, wait: 1.5, touch: 21 },                                  // 함정을 쓸 수 있는 횟수, 다시 준비되는 시간, 밟히는 거리
 };

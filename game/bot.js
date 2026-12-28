@@ -4,16 +4,19 @@ import * as R from './rules.js';
 
 /** 칸의 값어치 */
 const worth = (c) => GRADE_MUL[c.g] * (1 + RULES.up * c.up);
-/** 판의 힘: 세트까지 셈한 평균 값어치. 모으는 중인 세트도 조금 쳐준다 */
-function power(l) {
-  const n = (id) => Math.min(4, R.setCount(l, id)), s = n('spirit'); return (l.reduce((a, c) => a + worth(R.liveOf(l, c)) * R.timesOf(l, c), 0) / l.length) * (s >= 4 ? 1.7 : s >= 2 ? 1.2 : 1) * (1 + 0.03 * (n('multi') + n('rise') + s));
+/** 족보마다 부대가 세지는 정도 (어림) */
+const LIKE = { triple: 0.4, straight: 0.4, house: 0.4, four: 0.9 };
+/** 판의 힘: 세트와 족보까지 셈한 평균 값어치. 모으는 중인 세트도 조금 쳐준다 */
+function power(run, l) {
+  const n = (id) => Math.min(4, R.setCount(l, id)), s = n('spirit'); return (l.reduce((a, c) => a + worth(R.liveOf(run, l, c)) * R.timesOf(l, c), 0) / l.length) * (s >= 4 ? 1.7 : s >= 2 ? 1.2 : 1) * (1 + 0.03 * (n('multi') + n('rise') + s)) * (l[0].t === 'unit' ? 1 + Object.entries(R.handOdds(run, l)).reduce((a, [id, p]) => a + p * LIKE[id], 0) : 1);
 }
 /** 판이 바뀌면 힘이 얼마나 느나 (비율). 함정 판은 덜 쳐준다 */
-const gainOf = (run, t, next) => (power(next) / power(run.boards[t]) - 1) * (t === 'unit' ? 1 : 0.35);
+const gainOf = (run, t, next) => (power(run, next) / power(run, run.boards[t]) - 1) * (t === 'unit' ? 1 : 0.35);
 /** 전투가 시작될 때까지 할 수 있는 일을 모두 한다. skill 0 = 아무렇게나, 1 = 타일과 유물을 생각하며. 다트는 언제나 운이다 */
 export function manage(run, skill = 1, rng = Math.random) {
   for (let i = 0; i < 99; i++) {
     if (run.phase === 'dart') { const t = run.left.unit ? 'unit' : 'trap'; R.throwDart(run, t, rng()); }
+    else if (run.phase === 'legend') { const like = ['gambler', 'glass', 'echodart', 'oneway', 'trapper'], l = run.legends; R.takeLegend(run, skill ? l.indexOf(like.find((id) => l.includes(id))) : Math.floor(rng() * l.length)); }
     else if (run.phase === 'tile') tile(run, skill, rng);
     else if (run.phase === 'shop') shop(run, skill);
     else return;

@@ -12,9 +12,10 @@ const TAU = Math.PI * 2, N = R * 2 + 1, disc = document.createElement('canvas');
 let slices = 10;                                                                    // 지금 그리는 판의 칸 수. 상점에서 바뀐다
 const abgr = (hex) => { const n = parseInt(hex.slice(1), 16); return ((255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | (n >> 16)) >>> 0; };
 /** view = 보고 있는 판, fly = 날아가는 다트들 (먼저 꽂힐 것부터), flash = 방금 꽂힌 다트들 { hits, t, board }, hold = 마지막 다트를 보여주는 남은 시간, turn = 다음 판으로 넘어가기까지.
- *  rot = 판이 돌아간 바퀴 수, v = 도는 빠르기(0..1), stop = 다트가 꽂혀 멈춰 있는 남은 시간. 제 빠르기로 돌 때만 던질 수 있다. cut = 상점에서 칸을 고르는 중 { how, at } */
+ *  rot = 판이 돌아간 바퀴 수, v = 도는 빠르기(0..1), stop = 다트가 꽂혀 멈춰 있는 남은 시간. 제 빠르기로 돌 때만 던질 수 있다. cut = 상점에서 칸을 고르는 중 { how, at }.
+ *  hand = 크게 알리는 중인 족보나 전설 유물 { title, color, lines, t }. 그동안은 던질 수 없다 */
 export const D = {};
-export const reset = () => Object.assign(D, { view: 'unit', fly: null, flash: null, hold: 0, turn: 0, cut: null, rot: Math.random(), v: 1, stop: 0 });
+export const reset = () => Object.assign(D, { view: 'unit', fly: null, flash: null, hold: 0, turn: 0, cut: null, hand: null, rot: Math.random(), v: 1, stop: 0 });
 reset();
 
 // 돌 때마다 다시 칠하므로 점마다 달라지지 않는 값은 미리 구해 둔다. ZONE: 그 점의 부위, ANG: 각도(바퀴), EDGE: 칸 경계선으로 칠할 폭(바퀴), RAD: 가운데에서 떨어진 거리
@@ -70,9 +71,9 @@ export function spotOf() { const x = (ptr.x - CX) / P, y = (ptr.y - CY) / P; ret
 export const cellUnder = (run) => { const s = spotOf(); return s ? cellAt(run, D.view, ...s) : -1; };
 
 /** 던질 수 있나: 판이 제 빠르기로 돌고, 날아가는 다트가 없을 때 */
-export const ready = (run) => run.phase === 'dart' && run.left[D.view] > 0 && !D.fly && D.v === 1;
+export const ready = (run) => run.phase === 'dart' && run.left[D.view] > 0 && !D.fly && !D.hand && D.v === 1;
 /** 보고 있는 판에 다트를 던진다. all = 남은 다트를 잇달아 모두 */
-export function toss(run, all) { D.flash = null; D.fly = Array.from({ length: all ? run.left[D.view] : 1 }, (_, i) => { const turn = D.rot + SPIN * (FLIGHT + i * GAP); return { ...throwDart(run, D.view, turn), turn, u: (-i * GAP) / FLIGHT }; }); }
+export function toss(run, all) { D.flash = null; D.fly = []; do { const i = D.fly.length, turn = D.rot + SPIN * (FLIGHT + i * GAP); D.fly.push({ ...throwDart(run, D.view, turn), turn, u: (-i * GAP) / FLIGHT }); } while (all && run.left[D.view]); }
 /** 판을 돌리고 다트를 날린다. 꽂히면 판이 잠깐 멈췄다 다시 돈다. 방금 꽂힌 다트들을 돌려준다 */
 export function fly(run, dt) {
   if (D.stop > 0) D.stop -= dt; else { D.v = Math.min(1, D.v + dt * 3); D.rot = (D.rot + SPIN * D.v * dt) % 1; }

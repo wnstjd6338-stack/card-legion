@@ -1,13 +1,13 @@
 // 자동 전투. 적은 오른쪽에 진을 치고 있다가 달려들고, 아군은 놓인 자리에서 싸운다. 적이 함정을 밟으면 터진다.
 // 같은 배치·적·시드면 항상 같은 결과. 화면은 units, shots, traps를 읽고 events를 받아 그린다.
-import { ENEMIES, RULES, TRAPS } from './data.js';
-import { rngFrom, statsOf, encounter, trapValue, count, spiritsOf, FIELD } from './rules.js';
+import { ENEMIES, RULES, TRAPS, HANDS } from './data.js';
+import { rngFrom, statsOf, encounter, trapValue, count, spiritsOf, handsOf, FIELD } from './rules.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
 export function createBattle(run, seed, S = encounter(run)) {
   const rng = rngFrom(seed), B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, boss: null, kills: 0, gold: 0, total: S.foes.length, jobs: new Set(), dmg: new Map(), spirits: spiritsOf(run), pulse: 0.5,        // dmg = 유닛과 함정(run의 것)마다 준 피해
-    traps: run.traps.map((t) => ({ kind: 'trap', src: t, st: {}, side: 0, x: t.x, y: t.y, r: TRAPS[t.id].r, v: trapValue(t), uses: RULES.trap.uses, cd: 0, hot: 0 })) };
-  let id = 0; const { light, dark } = B.spirits;
+    traps: run.traps.map((t) => ({ kind: 'trap', src: t, st: {}, side: 0, x: t.x, y: t.y, r: TRAPS[t.id].r, v: trapValue(t), uses: count(run, 'trapper') ? Infinity : RULES.trap.uses, cd: 0, hot: 0 })) };
+  let id = 0; const { light, dark } = B.spirits, ward = 0.2 * count(run, 'shield') + (handsOf(run).some(([h]) => h === 'straight') ? HANDS.straight.ward : 0);
   const emit = (type, o) => { if (B.events.length < 400) B.events.push({ type, ...o }); }, alive = (side) => B.units.filter((u) => u.side === side && !u.dead);
 
   function add(side, kind, st, x, y) {
@@ -16,7 +16,7 @@ export function createBattle(run, seed, S = encounter(run)) {
     B.units.push(u); return u;
   }
   run.units.forEach((it, i) => {
-    const st = statsOf(run, it), u = add(0, it.id, st, it.x, it.y); u.src = it; u.ward = st.hp * 0.2 * count(run, 'shield');
+    const st = statsOf(run, it), u = add(0, it.id, st, it.x, it.y); u.src = it; u.ward = st.hp * ward;
     if (it.id === 'assassin' && st.range < 60) { u.leap = 1; u.cd = 0.5 + i * 0.05; }
   });
   function foe(kind, x, y) { const E = ENEMIES[kind], u = add(1, kind, { ...E, hp: E.hp * S.mul, atk: E.atk * S.mul }, x, y); if (E.boss) B.boss = u; }
@@ -72,7 +72,7 @@ export function createBattle(run, seed, S = encounter(run)) {
     return u.st.job === 'sniper' ? foes.reduce((a, b) => (b.hp > a.hp ? b : a), foes[0]) : nearest(u, foes);
   }
   function shoot(u, v, look, dmg, o = {}) {
-    const [x, y] = o.at ?? [u.x + u.face * 9, u.y - 15];
+    const [x, y] = o.at ?? u.st.giant ? [u.x + u.face * 18, u.y - 32] : [u.x + u.face * 9, u.y - 15];
     B.shots.push({ look, side: u.side, from: u, x, y, tx: v.x, ty: v.y - 10, target: v, dmg, sp: o.sp ?? (look === 'arrow' ? 330 : 190), hex: o.hex, pierce: o.pierce ?? 0, hit: [], splash: o.splash ?? 0, burn: !!o.burn, crit: !!o.crit, ang: 0, x0: x, y0: y, delay: o.delay ?? 0, life: 3 });
   }
   /** 장기전이면 적이 점점 강해진다: 전투가 끝나지 않는 일을 막는다 */
@@ -149,7 +149,7 @@ export function createBattle(run, seed, S = encounter(run)) {
   /** 겹친 유닛을 밀어낸다 */
   function separate(list) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const a = list[i], b = list[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.6, boss = a.st.boss || b.st.boss, elite = a.st.elite || b.st.elite, r = boss ? 26 : a.side !== b.side ? (elite ? 14 : 10) : elite ? 22 : 18, d2 = dx * dx + dy * dy; if (d2 >= r * r) continue;
+      const a = list[i], b = list[j], dx = b.x - a.x, dy = (b.y - a.y) * 1.6, boss = a.st.boss || b.st.boss, elite = a.st.elite || b.st.elite || a.st.giant || b.st.giant, r = boss ? 26 : a.side !== b.side ? (elite ? 14 : 10) : elite ? 22 : 18, d2 = dx * dx + dy * dy; if (d2 >= r * r) continue;
       const d = Math.sqrt(d2) || 0.01, p = (r - d) * 0.16, ux = d2 ? dx / d : 0, uy = d2 ? dy / d : (a.id & 1 ? 1 : -1), one = a.side !== b.side && a.moving !== b.moving, wa = a.st.boss || (one && !a.moving) ? 0 : 1, wb = b.st.boss || (one && !b.moving) ? 0 : 1;   // 상대편끼리는 걷는 쪽만 비켜 간다
       a.x -= ux * p * wa; b.x += ux * p * wb; a.y -= uy * p * wa; b.y += uy * p * wb;
     }
