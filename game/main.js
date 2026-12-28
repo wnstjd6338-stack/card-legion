@@ -10,7 +10,6 @@ import * as R from './rules.js';
 import { createBattle } from './battle.js';
 import { CHAPTERS, TOTAL, SOULS, NODES, TRAPS, HANDS, UNITS, RELICS } from './data.js';
 import { D, fly, reset } from './darts.js';
-import { drawMerchant } from './merchant.js';
 import * as S from './screens.js';
 import * as bot from './bot.js';
 import * as ui from './ui.js';
@@ -46,7 +45,7 @@ function cheer(title, color, lines) { D.hand = { title, color, lines, t: 0 }; ['
 function legendAct(o) { const r = G.run, id = r.legends[o]; if (!R.takeLegend(r, o === 'skip' ? null : o)) return; if (id) cheer(RELICS[id].name, '#ff6088', [RELICS[id].desc]); else sound.play('pick'); persist(); }
 function tileAct(o) {
   const r = G.run; if (o === 'reroll') { if (R.reroll(r)) sound.play('leap'); return persist(); } if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], what = R.putTile(r, ...o); if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `${R.nameOf(r.boards[tile.t][o[1]])}! 능력치 +10%` : `${R.nameOf(tile)} 타일을 판에 놓았습니다`); }
-  save.guide = false; if (r.phase === 'shop') sound.play('bell'); reset(); persist();
+  save.guide = false; if (r.phase === 'shop') { S.shelf.at = null; sound.play('bell'); } reset(); persist();
 }
 function shopAct(o) { const r = G.run; if (o === 'leave') { R.leaveShop(r); reset(); sound.play('pick'); } else if (o === 'restock') { if (R.restock(r)) sound.play('leap'); } else if (o === 'drop' || o === 'copy') { D.cut = { how: o, at: -1 }; sound.play('pick'); } else if (R.buy(r, o)) sound.play('heal'); persist(); }
 /** 상점에서 고른 칸을 지우거나 복사한다 */
@@ -202,13 +201,13 @@ function drawRun() {
   else if (r.phase === 'legend') { o = S.drawLegend(r, G.t); if (o !== null) legendAct(o); }
   else if (r.phase === 'tile') { o = S.drawTiles(r, G.t); if (o) tileAct(o); }
   else if (r.phase === 'shop' && D.cut) { o = S.drawCut(r, G.t); if (o) cutAct(o); }
-  else if (r.phase === 'shop') { drawMerchant(ctx, 584, 300, { walk: null, t: G.t }); o = S.drawShop(r); if (o !== null) shopAct(o); }
+  else if (r.phase === 'shop') { o = S.drawShop(r, G.t); if (o !== null) shopAct(o); }
   else if (G.battle) S.drawMeter(G.battle);
   if (topBar()) return;
   if (G.call > 0 && G.battle) { const T = NODES[R.typeOf(r)], a = Math.min(1, G.call * 2, (1.6 - G.call) * 6); ctx.globalAlpha = 0.55 * a; rect(0, 102, W, 44, C.ink); ctx.globalAlpha = a; text(`${R.roundOf(r)}라운드${T.name === '전투' ? '' : ` · ${T.name}`}`, MID, 110, { align: 'center', scale: 2, size: 14, color: T.color }); ctx.globalAlpha = 1; }
   if (G.battle?.over) text(G.battle.over.win ? '승리!' : '패배...', MID, 116, { align: 'center', scale: 2, size: 14, color: G.battle.over.win ? C.gold : C.bad }); else if (G.paused) text('멈춤', MID, 116, { align: 'center', scale: 2, size: 14, color: C.gold });
   if (D.hand) return S.drawHand();
-  if (G.noteT > 0 && G.note) { ctx.globalAlpha = Math.min(1, G.noteT * 3); const n = ui.wide(G.note) + 20, x = throwing() || r.phase === 'tile' ? 142 : MID, y = r.phase === 'shop' || r.phase === 'legend' ? 324 : x === MID ? 160 : 201; panel(x - n / 2, y, n, 18, { edge: C.gold, alpha: ctx.globalAlpha }); text(G.note, x, y + 4, { align: 'center' }); ctx.globalAlpha = 1; }
+  if (G.noteT > 0 && G.note) { ctx.globalAlpha = Math.min(1, G.noteT * 3); const n = ui.wide(G.note) + 20, x = throwing() || r.phase === 'tile' ? 142 : r.phase === 'shop' && !D.cut ? 220 : MID, y = r.phase === 'shop' ? 340 : r.phase === 'legend' ? 324 : x === MID ? 160 : 201; panel(x - n / 2, y, n, 18, { edge: C.gold, alpha: ctx.globalAlpha }); text(G.note, x, y + 4, { align: 'center' }); ctx.globalAlpha = 1; }
 }
 function drawOverlay() {
   ui.begin();

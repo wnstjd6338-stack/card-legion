@@ -4,6 +4,7 @@ import * as R from './rules.js';
 import { D, CX, CY, drawBoard, drawFly, ready, toss, spotOf, cellUnder, pips } from './darts.js';
 import { portrait } from './art.js';
 import { drawCat } from './cat.js';
+import { drawMerchant } from './merchant.js';
 import { save, keep } from './store.js';
 import * as ui from './ui.js';
 
@@ -139,18 +140,33 @@ export function drawTiles(run, t) {
 }
 
 // ---- 상점 -----------------------------------------------------------------------------------------------------------
-/** 살 칸 번호, 'restock', 'leave' 또는 null */
-export function drawShop(run) {
-  shade(0.35); const y0 = ui.touch ? 70 : 62; let out = null; const h = ui.touch ? 30 : 24, e = y0 + 171, b = e + h + 5; panel(92, y0, 456, b + h + 8 - y0, { alpha: 0.96, edge: C.gold }); ui.banner('떠돌이 상인의 유물', 320, y0 - 8);
-  run.shop.list.forEach((s, i) => {
-    const I = RELICS[s.id], x = 104 + i * 146, y = y0 + 20, n = R.count(run, s.id), price = R.priceOf(run, s.id), can = !s.sold && R.open(run, s.id) && run.gold >= price, over = ui.inside(x, y, 140, 134), yy = y - (over && can ? 2 : 0);
-    panel(x, yy, 140, 134, { fill: s.sold ? '#181422' : over && can ? '#443560' : C.panel2, edge: s.sold ? '#3c3450' : C.gold, alpha: 1, glow: over && can }); if (s.sold) { text('팔림', x + 70, y + 60, { align: 'center', color: '#5c5470' }); return; }
-    rect(x + 53, yy + 10, 34, 34, C.ink); rect(x + 54, yy + 11, 32, 32, C.gold); rect(x + 55, yy + 12, 30, 30, I.color); ui.icon(s.id, x + 56, yy + 13, 2); text(I.name, x + 70, yy + 50, { align: 'center', color: C.gold }); ui.wrap(I.desc, 122, 11).slice(0, 3).forEach((l, k) => text(l, x + 70, yy + 66 + k * 12, { size: 11, align: 'center' })); if (n || I.max) text(`가진 수 ${n}${I.max ? ` / 최대 ${I.max}` : ''}`, x + 70, yy + 103, { size: 11, align: 'center', color: C.dim });
-    ui.icon('gold', x + 48, yy + 115); text(price, x + 66, yy + 117, { color: run.gold >= price ? C.gold : C.bad }); if (over && can) { ui.point(); if (ptr.click) out = i; }
+/** at = 고른 물건: 유물 번호, 'drop', 'copy', 'restock' 또는 null */
+export const shelf = { at: null };
+/** 왼쪽은 큼직한 그림의 진열대, 오른쪽은 고른 물건을 설명해 주는 상인. 살 유물 번호, 'drop', 'copy', 'restock', 'leave' 또는 null */
+export function drawShop(run, t) {
+  shade(0.45); const y0 = ui.touch ? 68 : 60, W = 130, q = R.restockPrice(run), cut = run.shop.cut, one = '\n삭제와 복사 중 하나를, 상점마다 한 번만 할 수 있다네.'; let out = null, over = null;
+  const goods = run.shop.list.map((s, i) => { const I = RELICS[s.id], n = R.count(run, s.id), price = R.priceOf(run, s.id); return { at: i, id: s.id, name: I.name, color: I.color, price, off: s.sold, gone: '팔림', can: R.open(run, s.id) && run.gold >= price, say: `${I.desc}${n || I.max ? `\n가진 수 ${n}${I.max ? ` / 최대 ${I.max}` : ''}` : ''}`, act: '사기' }; });
+  for (const [at, id, name, color, say] of [['drop', 'celldrop', '칸 삭제', '#5c2430', '다트판에서 칸 하나를 지운다. 남은 칸에 꽂힐 확률이 오른다.'], ['copy', 'cellcopy', '칸 복사', '#24482c', '다트판의 칸 하나를 똑같이 하나 더 만든다.']]) goods.push({ at, id, name, color, price: RULES.edit[at], off: cut, gone: '완료', can: R.canEdit(run, at), say: say + one, act: '칸 고르기' });
+  goods.push({ at: 'restock', id: 'restock', name: '진열 바꾸기', color: '#2c3c68', price: q, can: run.gold >= q, say: '유물 셋을 새것으로 바꾼다. 바꿀 때마다 10씩 비싸진다네.', act: '바꾸기' });
+  panel(8, y0, 424, 278, { alpha: 0.97, edge: C.gold, fill: '#3a2820' });
+  for (let i = 0; i < 24; i++) { const x = 8 + Math.round((i * 424) / 24), w = Math.round(((i + 1) * 424) / 24) - Math.round((i * 424) / 24), col = i % 2 ? '#f0e8d8' : '#b83c38'; rect(x - 1, y0 - 7, w + 2, 18, C.ink); rect(x, y0 - 6, w, 14, col); rect(x + 2, y0 + 8, w - 4, 2, col); rect(x, y0 - 6, w, 3, tone(col, 0.25)); }          // 차양
+  ui.banner('떠돌이 상인의 가게', 220, y0 - 9);
+  goods.forEach((g, i) => {
+    const big = i < 3, x = 18 + (i % 3) * 137, y = y0 + (big ? 17 : 146), h = big ? 121 : 86, k = big ? 4 : 3, s = 14 * k + 8, on = shelf.at === g.at, hot = ui.inside(x, y, W, h); if (hot) { over = g; ui.point(); if (ptr.click) shelf.at = g.at; }
+    panel(x, y, W, h, { fill: on ? '#54407c' : hot ? '#443560' : C.panel2, edge: on ? '#fff0b0' : C.line, alpha: 1, glow: on }); const a = x + (big ? (W - s) / 2 : 9), b = y + (big ? 9 : 9);
+    ctx.globalAlpha = g.off ? 0.3 : 1; rect(a, b, s, s, C.ink); rect(a + 1, b + 1, s - 2, s - 2, big ? C.gold : '#c8945c'); rect(a + 3, b + 3, s - 6, s - 6, g.color); ui.icon(g.id, a + 4, b + 4, k); ctx.globalAlpha = 1;
+    const price = (cx, yy) => { if (g.off) return text(g.gone, cx, yy, { size: 14, align: 'center', color: C.dim }); const v = g.price ? String(g.price) : '무료', w = ui.wide(v, 14) + 20, l = Math.round(cx - w / 2); ui.icon('gold', l, yy); text(v, l + 18, yy, { size: 14, bold: true, color: g.can ? C.gold : C.bad }); };
+    if (big) { text(g.name, x + W / 2, y + 79, { align: 'center', color: g.off ? C.dim : C.text }); price(x + W / 2, y + 97); } else { price(x + 94, y + 24); text(g.name, x + W / 2, y + 66, { align: 'center', color: g.off ? C.dim : C.text }); }
   });
-  const q = R.restockPrice(run); text(run.shop.cut ? '이번 상점에서는 다트판을 이미 고쳤습니다' : '다트판 고치기: 상점마다 둘 중 하나를 한 번만', 320, y0 + 158, { size: 11, align: 'center', color: C.dim });
-  [['drop', '칸 삭제', '#8c2c34'], ['copy', '칸 복사', '#34683c']].forEach(([how, n, fill], i) => { if (button(`${n} (${RULES.edit[how]})`, 166 + i * 158, e, 150, h, { off: !R.canEdit(run, how), fill })) out = how; });
-  if (button(q ? `진열 바꾸기 (${q})` : '진열 바꾸기 (무료)', 166, b, 150, h, { off: run.gold < q })) out = 'restock'; if (button('다음 라운드로', 324, b, 150, h, { fill: '#8c4a2c' })) out = 'leave'; return out;
+  if (button('다음 라운드로', 18, y0 + 240, 404, 30, { fill: '#8c4a2c' })) out = 'leave';
+  // 상인과 말풍선
+  ctx.save(); ctx.scale(2, 2); drawMerchant(ctx, 253, 172, { t }); ctx.restore();
+  const g = over ?? goods.find((o) => o.at === shelf.at), bx = 442, by = y0 - 8, bw = 190, bh = 152, ink = '#3a2820'; for (let i = 0; i < 12; i++) rect(500 - (i >> 1), by + bh + 1 + i, 14 - i, 1, '#c89c50');
+  ui.panel(bx, by, bw, bh, { fill: '#fff4dc', edge: '#c89c50', alpha: 1 }); const say = (s, y, o = {}) => ui.wrap(s, bw - 24, 11).forEach((l, i) => text(l, bx + 12, y + i * 14, { size: 11, color: ink, shadow: null, ...o }));
+  if (!g) { say('어서 오게나!', by + 14, { size: 14, color: '#a03428' }); say('그림을 누르면 무엇인지 알려 주지. 천천히 골라 보게.', by + 40); } else {
+    text(g.name, bx + 12, by + 12, { size: 14, color: '#a03428', shadow: null }); say(g.off ? (g.gone === '팔림' ? '이미 자네 것이라네. 고맙네!' : '이번에는 다 고쳤다네. 다음 상점에서 또 보세.') : g.say, by + 34);
+    if (!g.off && button(g.can ? `${g.act} (${g.price || '무료'})` : R.count(run, g.id) && !R.open(run, g.id) ? '더 가질 수 없음' : '금화가 모자라네', bx + 12, by + bh - 40, bw - 24, 30, { off: !g.can, fill: '#34683c' })) out = g.at;
+  } return out;
 }
 
 // ---- 딜미터기 --------------------------------------------------------------------------------------------------------

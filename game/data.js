@@ -16,7 +16,7 @@ export const UNITS = {
   mage: { name: '마법사', hp: 55, atk: 20, as: 0.5, range: 175, speed: 28, armor: 0, splash: 30, color: '#603c98',
     desc: '범위 마법을 쓴다', skill: '레어부터 화염구: 폭발 범위 1.6배, 화상' },
   assassin: { name: '도적', hp: 80, atk: 15, as: 1.6, range: 17, speed: 62, armor: 0, crit: 0.25, color: '#55557a',
-    desc: '시작할 때 적 뒤로 순간이동한다', skill: '레어부터 그림자 일격: 처치하면 다음 공격이 치명타' },
+    desc: '적을 함정으로 유인한 뒤 적 뒤로 순간이동한다', skill: '레어부터 그림자 일격: 처치하면 다음 공격이 치명타' },
   healer: { name: '힐러', hp: 65, atk: 12, as: 0.7, range: 185, speed: 28, armor: 0, mend: 1.5, color: '#a08c54',
     desc: '다친 아군을 치유한다', skill: '레어부터 축복: 4번째 행동마다 다친 아군 모두 치유' },
 };
@@ -162,5 +162,5 @@ export const RULES = {
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율
   edit: { drop: 50, copy: 100 }, cells: [5, 15],                            // 상점에서 다트판의 칸을 지우는 값과 복사하는 값, 한 판에 남길 수 있는 칸 수의 범위
   legends: 3,                                                               // 한 도전에 가질 수 있는 전설 유물
-  trap: { uses: 3, wait: 1.5, touch: 21 },                                  // 함정을 쓸 수 있는 횟수, 다시 준비되는 시간, 밟히는 거리
+  trap: { uses: 3, wait: 1.5, touch: 21, lure: 6, near: 50 },                                  // 함정을 쓸 수 있는 횟수, 다시 준비되는 시간, 밟히는 거리, 도적이 적을 유인하며 기다리는 시간과 적이 이만큼 다가오면 뛰는 거리
 };

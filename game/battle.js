@@ -131,8 +131,8 @@ export function createBattle(run, seed, S = encounter(run)) {
     const slow = u.slow > 0 ? 0.4 : 1, rate = st.as * slow * (u.side ? 1 : 1 + light); if (u.slow > 0) u.slow -= dt;
     if (!u.target || u.target.dead || u.target.hide > 0 || (u.swing < 0 && rng() < 0.03 && (u.kind !== 'assassin' || st.range > 60))) u.target = aim(u, foes);
     if (!u.target) { u.swing = -1; return; }
-    if (u.leap) {                                                               // 도적: 전투가 시작되면 한 번만, 가장 뒤의 적 등 뒤로 순간이동한다
-      if ((u.cd -= dt) > 0) return; 
+    if (u.leap) {                                                               // 도적: 한 번만, 가장 뒤의 적 등 뒤로 순간이동한다. 남은 함정이 있으면 적이 코앞에 올 때까지 기다린다
+      if ((u.cd -= dt) > 0 || (B.t < RULES.trap.lure && B.traps.some((z) => z.uses) && !foes.some((f) => dist(f, u) < RULES.trap.near))) return;
       const back = (f) => f.x - (f.st.boss ? 200 : 0), v = foes.reduce((a, b) => (back(b) > back(a) ? b : a)); emit('leap', { x: u.x, y: u.y, x2: v.x + 15, y2: v.y }); u.x = Math.min(FIELD.x1 + 8, v.x + 15); u.y = v.y; u.target = v; u.leap = 0; u.cd = 0.05; u.swing = -1; return;
     }
     // 보스 기술
