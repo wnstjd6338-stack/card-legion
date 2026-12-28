@@ -1,6 +1,6 @@
 // 자동 전투. 적은 오른쪽에 진을 치고 있다가 달려들고, 아군은 놓인 자리에서 싸운다. 적이 함정을 밟으면 터진다.
 // 같은 배치·적·시드면 항상 같은 결과. 화면은 units, shots, traps를 읽고 events를 받아 그린다.
-import { ENEMIES, RULES, TRAPS, HANDS } from './data.js';
+import { ENEMIES, RULES, TRAPS, HANDS, SETS } from './data.js';
 import { rngFrom, statsOf, encounter, trapValue, count, spiritsOf, handsOf, FIELD } from './rules.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
@@ -40,7 +40,11 @@ export function createBattle(run, seed, S = encounter(run)) {
     for (const [a, b] of at) { const c = add(0, u.kind, { ...u.st, hp: u.st.hp * 0.35, atk: u.st.atk * k, clone: true }, Math.max(FIELD.x0, u.x + a), Math.max(FIELD.y0, Math.min(FIELD.y1, u.y + b))); c.ttl = ttl; c.cd = 0.2; c.owner = u.src; }
   }
   function die(u, from) {
-    if (u.dead) return; u.dead = true; u.deadT = 0; u.hp = 0; emit('die', { x: u.x, y: u.y, side: u.side, kind: u.kind }); if (!u.side) return;
+    if (u.dead) return;
+    if (u.st.phoenix && !u.st.clone) {                                          // 불사조: 폭발하고, 4칸이면 한 번 되살아난다
+      const again = u.st.phoenix > 1 && !u.reborn, { r, dmg } = SETS.phoenix; u.dead = !again; if (again) Object.assign(u, { reborn: true, hp: u.max * 0.5, hide: 0.6, stun: 0, slow: 0, swing: -1, target: null }); blast(u.x, u.y, r, u.st.atk * dmg * might(u), 1, u, 'fire', { burn: true }); if (again) return void emit('rebirth', { x: u.x, y: u.y });
+    }
+    u.dead = true; u.deadT = 0; u.hp = 0; emit('die', { x: u.x, y: u.y, side: u.side, kind: u.kind }); if (!u.side) return;
     B.kills++; if (from?.kind === 'assassin' && from.st.g >= 2) from.sure = true;
     if (['thief', 'plague'].includes(from?.st.job)) { const n = u.st.boss ? 10 : u.st.elite ? 5 : 1; B.gold += n; emit('coin', { x: u.x, y: u.y, v: n }); }
   }

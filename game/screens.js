@@ -36,19 +36,19 @@ function info(run, c, x, y, w, was, n = c.set ? R.setCount(run.boards.unit, c.se
 }
 function card(run, c, x, y, w, h, on) {
   const over = ui.inside(x, y, w, h), yy = y - (on ? 3 : 0); panel(x, yy, w, h, { fill: on ? '#4a3a68' : over ? '#3c3054' : C.panel2, edge: c.set ? SETS[c.set].color : colorOf(c), alpha: 1, glow: on }); text(c.set ? `${SETS[c.set].name}${w > 100 ? ' 세트' : ''}` : c.t === 'unit' ? '유닛' : '함정', x + 7, yy + 6, { size: 11, color: c.set ? SETS[c.set].color : c.t === 'unit' ? C.blue : '#e0a860' }); text(GRADES[c.g], x + w - 7, yy + 6, { size: 11, align: 'right', color: colorOf(c) });
-  ui.well(x + 6, yy + 20, w - 12, 50, colorOf(c)); if (c.set) { ctx.globalAlpha *= 0.5; ui.motifRect(c.set, SETS[c.set].color, x + 7, yy + 21, w - 14, 48); ctx.globalAlpha *= 2; } ui.thumb(c, x + 6, yy + 20, w - 12, 49); if (c.set) { rect(x + 7, yy + 21, 18, 18, C.ink); ui.icon(c.set, x + 9, yy + 23); } text(R.nameOf(c), x + w / 2, yy + 75, { align: 'center', color: colorOf(c), size: ui.wide(R.nameOf(c)) > w - 8 ? 11 : 12 }); pips(c.g, x + w / 2, yy + 90);   if (over) ui.point();
+  ui.well(x + 6, yy + 20, w - 12, 50, colorOf(c)); if (c.set) { rect(x + 7, yy + 21, w - 14, 48, tone(SETS[c.set].color, -0.72)); ui.emblem(c.set, x + 8, yy + 27, 2); } ui.thumb(c, x + (c.set ? 26 : 6), yy + 20, w - (c.set ? 32 : 12), 49); text(R.nameOf(c), x + w / 2, yy + 75, { align: 'center', color: colorOf(c), size: ui.wide(R.nameOf(c)) > w - 8 ? 11 : 12 }); pips(c.g, x + w / 2, yy + 90);   if (over) ui.point();
 }
 /** 고양이. talk = 말풍선 (도움말이 켜진 첫 라운드에만) */
 function cat(x, y, t, talk, w = 250) {
   const joy = D.flash && D.flash.t < 0.7; drawCat(ctx, x, y, { look: [Math.max(-1, Math.min(1, (ptr.x - x) / 60)), ptr.y > y ? 1 : 0], eyes: joy ? 'joy' : t % 4 > 3.85 ? 'shut' : 'open', t }); if (!talk) return;
   const l = ui.wrap(talk, w - 16, 11), h = l.length * 13 + 9, a = x + 54, b = y - h - 1; for (let i = 0; i < 8; i++) rect(a - i, b + h - 16 + (i >> 1), 1, 8 - i, '#fff4dc'); ui.panel(a, b, w, h, { fill: '#fff4dc', edge: '#c89c50', alpha: 1 }); l.forEach((s, i) => text(s, a + 8, b + 6 + i * 13, { size: 11, color: '#3a2820', shadow: null }));
 }
-/** 모은 세트. 다트판의 왼쪽 위에 적는다 */
+/** 모은 세트. 다트판의 위쪽 두 귀퉁이에 적는다 */
 function sets(run) {
-  let y = ui.touch ? 62 : 60; for (const id of SET_IDS) {
-    const T = SETS[id], n = R.setCount(run.boards.unit, id), on = n >= 2; if (!n) continue; rect(4, y, 40, 17, C.ink); if (on) { rect(5, y + 1, 38, 15, T.color); rect(6, y + 2, 36, 13, '#2a2238'); } ui.icon(id, 7, y + 2); text(`${Math.min(4, n)}/${n < 2 ? 2 : 4}`, 41, y + 3, { size: 11, align: 'right', color: on ? T.color : C.dim });
-    if (ui.inside(2, y - 1, 44, 19)) { ui.point(true); ui.tip(`${T.name} 세트: ${n}칸 이어짐`, T.desc, 110, y + 20, T.color); } y += 18;
-  }
+  const top = ui.touch ? 62 : 58; SET_IDS.map((id) => [id, R.setCount(run.boards.unit, id)]).filter(([, n]) => n).forEach(([id, n], i) => {
+    const T = SETS[id], on = n >= 2, x = i < 3 ? 3 : 238, y = top + (i % 3) * 21; rect(x, y, 47, 20, C.ink); if (on) { rect(x + 1, y + 1, 45, 18, T.color); rect(x + 2, y + 2, 43, 16, '#2a2238'); } ctx.globalAlpha = on ? 1 : 0.6; ui.emblem(id, x + 3, y + 1); ctx.globalAlpha = 1; text(`${Math.min(4, n)}/${n < 2 ? 2 : 4}`, x + 44, y + 5, { size: 11, align: 'right', color: on ? T.color : C.dim });
+    if (ui.inside(x - 1, y - 1, 49, 21)) { ui.point(true); ui.tip(`${T.name} 세트: ${n}칸 이어짐`, T.desc, x + 80, y + 20, T.color); }
+  });
 }
 /** 다트판 아래 네 귀퉁이의 족보. odds가 없으면 이번 라운드에 모은 다트를, 있으면 한 라운드에 뜰 확률을 적는다. was = 바뀌기 전의 확률 */
 function hands(run, odds, was = odds) {
@@ -91,7 +91,7 @@ function tabs(run, y, darts) { [['unit', '유닛 판'], ['trap', '함정 판']].
 // ---- 다트 ----------------------------------------------------------------------------------------------------------
 /** 던졌으면 'throw' */
 export function drawDarts(run, t) {
-  shade(0.5); const y = up(), l = R.liveBoard(run, D.view), hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity; let out = null; drawBoard(run, l, t, Object.fromEntries(hits.map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot);
+  shade(0.5); const y = up(), l = R.liveBoard(run, D.view), hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity; let out = null; drawBoard(run, l, t, Object.fromEntries(hits.flatMap((d) => [d, ...d.also]).map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot);
   sets(run); hands(run); tabs(run, y, true); if (ready(run) && spotOf()) { ui.point(); if (ptr.click) { toss(run); out = 'throw'; } } drawFly();
   const at = hits.at(-1)?.cell ?? -1, top = y + 36, row = (all, a, name) => { const list = all.filter((it) => it.uid < soon), step = Math.min(30, 270 / Math.max(1, list.length - 1)); text(name, PX + 8, a + 4, { size: 11, color: C.gold }); list.forEach((c, i) => { const x = PX + 40 + Math.round(i * step); ui.well(x, a, 28, 34, c.giant ? '#ff5c70' : colorOf(c)); if (D.hand && D.hand.t < SHOW) { ctx.globalAlpha = 0.5; rect(x + 1, a + 1, 26, 32, C.gold); ctx.globalAlpha = 1; } ui.thumb(c, x + 1, a + 1, 26, 32); if (c.giant) { rect(x + 1, a + 1, 26, 11, '#8c2030'); text('거대', x + 14, a + 1, { size: 11, align: 'center' }); } if (ui.inside(x, a, i < list.length - 1 ? step : 28, 34)) { ui.point(true); ui.tip(R.titleOf(c), R.descOf(c, run), x + 14, a - 4, colorOf(c), c.t === 'unit' ? [R.statsOf(run, c), null] : null); } }); };
   panel(PX, top, PW, 86, { alpha: 0.92 }); row(run.units, top + 6, '유닛'); row(run.traps, top + 46, '함정');
@@ -134,7 +134,7 @@ export function drawTiles(run, t) {
   const py = y + 124; panel(PX, py, PW, 118, { alpha: 0.95 });
   if (at >= 0) { const c = cells[at], next = R.laid(run, tile, at), now = R.liveOf(run, next, next[at]); info(run, now, PX + 12, py + 12, PW - 24, tile.t === 'unit' ? c : null, R.chainOf(next, next[at])); } else info(run, tile, PX + 12, py + 12, PW - 24);
   const b = py + 121, h = ui.touch ? 28 : 25, left = run.rerolls; if (button(`다시 뽑기 (${left})`, PX + PW - 200, b, 112, h, { off: T.drag || !left, fill: '#2c6478' })) out = 'reroll'; if (button('건너뛰기', PX + PW - 82, b, 82, h, { off: T.drag })) out = 'skip';
-  cat(PX + 22, 356, t, save.guide && (l.some((c) => c.set) ? '무늬 타일은 나란히 붙여야 세트가 돼!' : '마음에 안 들면 다시 뽑을 수도 있어!'), 268);
+  cat(PX + 22, 356, t, save.guide && (l.some((c) => c.set) ? '그림 타일은 나란히 붙여야 세트가 돼!' : '마음에 안 들면 다시 뽑을 수도 있어!'), 268);
   if (T.drag) { ui.point(true); const x = Math.round(ptr.x) - 24, yy = Math.round(ptr.y) - (ui.touch ? 62 : 26); panel(x, yy, 48, 52, { fill: C.panel2, edge: colorOf(tile), alpha: 0.95, glow: true }); ui.thumb(tile, x + 3, yy + 3, 42, 46); if (ptr.up || !ptr.held) { T.drag = false; if (ptr.up && at >= 0) out = [T.at, at]; } }
   if (out) T.at = 0; return out;
 }

@@ -8,7 +8,7 @@ const worth = (c) => GRADE_MUL[c.g] * (1 + RULES.up * c.up);
 const LIKE = { triple: 0.4, straight: 0.4, house: 0.4, four: 0.9 };
 /** 판의 힘: 세트와 족보까지 셈한 평균 값어치. 모으는 중인 세트도 조금 쳐준다 */
 function power(run, l) {
-  const n = (id) => Math.min(4, R.setCount(l, id)), s = n('spirit'); return (l.reduce((a, c) => a + worth(R.liveOf(run, l, c)) * R.timesOf(l, c), 0) / l.length) * (s >= 4 ? 1.7 : s >= 2 ? 1.2 : 1) * (1 + 0.03 * (n('multi') + n('rise') + s)) * (l[0].t === 'unit' ? 1 + Object.entries(R.handOdds(run, l)).reduce((a, [id, p]) => a + p * LIKE[id], 0) : 1);
+  const n = (id) => Math.min(4, R.setCount(l, id)), s = n('spirit'); const v = l.map((c) => worth(R.liveOf(run, l, c)) * R.timesOf(l, c) * [1, 1.15, 1.5][R.phoenixOf(l, c)]); return (v.reduce((a, x, i) => a + x + R.alsoOf(l, i).reduce((b, j) => b + v[j], 0), 0) / l.length) * (s >= 4 ? 1.7 : s >= 2 ? 1.2 : 1) * (1 + 0.03 * (n('multi') + n('rise') + n('chain') + n('phoenix') + s)) * (l[0].t === 'unit' ? 1 + Object.entries(R.handOdds(run, l)).reduce((a, [id, p]) => a + p * LIKE[id], 0) : 1);
 }
 /** 판이 바뀌면 힘이 얼마나 느나 (비율). 함정 판은 덜 쳐준다 */
 const gainOf = (run, t, next) => (power(run, next) / power(run, run.boards[t]) - 1) * (t === 'unit' ? 1 : 0.35);

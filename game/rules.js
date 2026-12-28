@@ -90,6 +90,10 @@ export function liveOf(run, board, c) {
 export const liveBoard = (run, t) => run.boards[t].map((c) => liveOf(run, run.boards[t], c));
 /** 이 칸에 꽂히면 배율 세트로 몇 배가 나오나 */
 export const timesOf = (board, c) => (c.set === 'multi' ? tierOf('multi', chainOf(board, c), 1) : 1);
+/** 연쇄 세트: i번째 칸에 꽂히면 함께 꽂히는 옆 칸들 */
+export function alsoOf(board, i) { const n = board.length, c = board[i], k = c.set === 'chain' ? tierOf('chain', chainOf(board, c), 0) : 0; return [(i + 1) % n, (i + n - 1) % n].slice(0, k); }
+/** 불사조 세트: 0 = 없음, 1 = 쓰러질 때 폭발, 2 = 폭발하고 한 번 부활 */
+export const phoenixOf = (board, c) => (c.set === 'phoenix' ? tierOf('phoenix', chainOf(board, c), 0) : 0);
 /** 정령 세트: light = 아군의 공격력과 공격 속도 증가, dark = 적의 공격력 감소와 받는 피해 증가. 0이면 없다 */
 export const spiritsOf = (run) => { const n = setCount(run.boards.unit, 'spirit'); return { light: tierOf('spirit', n, 0), dark: n >= 4 ? SETS.spirit.dark : 0 }; };
 
@@ -101,7 +105,7 @@ function handsIn(n, less) {
   for (const id of CLASSES) if (n[id] >= 4 - less) out.push(['four', id]); return out;
 }
 const lessOf = (run) => count(run, 'gambler');
-function tally(run) { const n = {}; for (const d of run.stuck) if (d.t === 'unit') { const { id } = run.boards.unit[d.cell]; n[id] = (n[id] ?? 0) + 1; } return n; }
+function tally(run) { const n = {}; for (const d of run.stuck) if (d.t === 'unit') for (const i of d.all ? [d.cell, ...d.also] : [d.cell]) { const { id } = run.boards.unit[i]; n[id] = (n[id] ?? 0) + 1; } return n; }
 /** 이번 라운드에 켜진 족보 */
 export const handsOf = (run) => handsIn(tally(run), lessOf(run));
 /** 족보마다 [모은 다트, 필요한 다트] */
@@ -109,11 +113,12 @@ export function handSteps(run) { const l = Object.values(tally(run)).sort((a, b)
 const known = new Map();
 /** 이 유닛 판에서 한 라운드에 족보마다 뜰 확률. 돌려받는 다트는 세지 않는다 */
 export function handOdds(run, board = run.boards.unit) {
-  const p = CLASSES.map((id) => board.filter((c) => c.id === id).length / board.length), N = dartsOf(run, 'unit'), less = lessOf(run), key = [N, less, ...p].join(), out = { triple: 0, straight: 0, house: 0, four: 0 }; if (known.has(key)) return known.get(key);
-  (function deal(i, left, q, n) {                                              // 다트 left발을 i번째 직업부터 나눠 갖는 모든 경우
-    if (i === CLASSES.length) { if (!left) for (const h of new Set(handsIn(n, less).map(([id]) => id))) out[h] += q; return; }
-    for (let k = 0, w = q; k <= left && w > 0; k++, w *= ((left - k + 1) / k) * p[i]) deal(i + 1, left - k, w, { ...n, [CLASSES[i]]: k });
-  })(0, N, 1, {}); known.set(key, out); return out;
+  const N = dartsOf(run, 'unit'), less = lessOf(run), kinds = {}; board.forEach((c, i) => { const l = alsoOf(board, i), k = [i, ...(l.length > 1 ? l : [])].map((j) => CLASSES.indexOf(board[j].id)).sort().join(''); kinds[k] = (kinds[k] ?? 0) + 1 / board.length; });
+  const key = [N, less, ...Object.entries(kinds).sort(([a], [b]) => (a < b ? -1 : 1)).flat()].join(); if (known.has(key)) return known.get(key);
+  // 직업마다 꽂힌 수(4까지만 세면 된다)를 다섯 자리 5진수로 적고, 다트를 하나씩 더해 간다
+  let now = new Map([[0, 1]]); for (let i = 0; i < N; i++) { const next = new Map(); for (const [s, p] of now) for (const [k, q] of Object.entries(kinds)) { let v = s; for (const c of k) { const w = 5 ** c; if (Math.floor(v / w) % 5 < 4) v += w; } next.set(v, (next.get(v) ?? 0) + p * q); } now = next; }
+  const out = { triple: 0, straight: 0, house: 0, four: 0 }; for (const [s, p] of now) for (const h of new Set(handsIn(Object.fromEntries(CLASSES.map((id, i) => [id, Math.floor(s / 5 ** i) % 5])), less).map(([id]) => id))) out[h] += p;
+  known.set(key, out); return out;
 }
 
 // ---- 다트 ----------------------------------------------------------------------------------------------------------
@@ -128,14 +133,17 @@ export const chanceOf = (run) => ({ x2: RULES.x2 + count(run, 'double') * 0.05, 
 export function ringsOf(run) { const { x2, x3 } = chanceOf(run); return { two: Math.sqrt(1 - x2), from: Math.sqrt(0.2), to: Math.sqrt(0.2 + x3) }; }
 /** 다트를 던진다. 판의 아무 데나 고르게 꽂히고, 두 배와 세 배 칸이면 같은 것이 그만큼 나온다. 배율 세트는 거기에 또 곱한다. turn = 꽂히는 순간 판이 시계 방향으로 돌아간 바퀴 수.
  *  메아리 다트가 있으면 세 배 칸에 꽂힌 다트는 돌아온다 (back). made = 이 다트로 새로 켜진 족보.
+ *  also = 연쇄 세트로 함께 꽂힌 옆 칸들 [{ cell, item, n }].
  *  { x, y = 판에 붙은 자리(판과 함께 돈다), sx, sy = 화면의 자리, cell, item, n = 나온 수 } */
 export function throwDart(run, t, turn = 0) {
   if (run.phase !== 'dart' || !run.left[t]) return null; run.left[t]--;
-  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)), sx = Math.cos(a) * d, sy = Math.sin(a) * d, w = turn * Math.PI * 2, x = sx * Math.cos(w) + sy * Math.sin(w), y = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, x, y), g = ringsOf(run), l = run.boards[t], c = liveOf(run, l, l[cell]), ring = d >= g.two ? 2 : d >= g.from && d < g.to ? 3 : 1, n = ring * timesOf(l, l[cell]), back = ring === 3 && count(run, 'echodart') > 0, had = handsOf(run), dart = { t, x, y, cell, uid: run.uid };
-  let item; const all = t === 'unit' ? run.units : run.traps, from = all.length, join = (o) => { item = { ...c, ...o, uid: run.uid++ }; all.push(item); seat(run, item); }; for (let i = 0; i < n; i++) join(); const first = item;
+  const a = rnd(run) * Math.PI * 2, d = Math.sqrt(rnd(run)), sx = Math.cos(a) * d, sy = Math.sin(a) * d, w = turn * Math.PI * 2, x = sx * Math.cos(w) + sy * Math.sin(w), y = sy * Math.cos(w) - sx * Math.sin(w), cell = cellAt(run, t, x, y), g = ringsOf(run), l = run.boards[t], ring = d >= g.two ? 2 : d >= g.from && d < g.to ? 3 : 1, back = ring === 3 && count(run, 'echodart') > 0, had = handsOf(run), dart = { t, x, y, cell, uid: run.uid };
+  const all = t === 'unit' ? run.units : run.traps, from = all.length, join = (o) => { const it = { ...o, uid: run.uid++ }; all.push(it); seat(run, it); return it; };
+  const land = (i) => { const fire = phoenixOf(l, l[i]), n = ring * timesOf(l, l[i]); let item; for (let k = 0; k < n; k++) item = join({ ...liveOf(run, l, l[i]), ...(fire && { phoenix: fire }) }); return { cell: i, item, n }; };
+  const { item, n } = land(cell), near = alsoOf(l, cell), also = near.map(land); if (near.length) dart.also = near; if (near.length > 1) dart.all = true;
   run.stuck.push(dart); if (back) run.left[t]++; const now = handsOf(run), made = now.filter(([id, k]) => !had.some((h) => h[0] === id && h[1] === k)), up = (h) => h.some(([id]) => id === 'house');
   if (t === 'unit' && up(now)) for (const u of up(had) ? all.slice(from) : all) Object.assign(u, raised(run, u, 1));
-  for (const [id] of made) if (id === 'four') join({ g: first.g, ...(first.job && { job: first.job }), giant: true }); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, sx, sy, item: first, n, back, made };
+  for (const [id, k] of made) if (id === 'four') join({ ...all.slice(from).find((u) => u.id === k), giant: true }); if (!run.left.unit && !run.left.trap) run.phase = 'place'; return { ...dart, sx, sy, item, n, also, back, made };
 }
 
 // ---- 배치 ----------------------------------------------------------------------------------------------------------
@@ -150,7 +158,7 @@ export function place(run, it, x, y) { if (run.phase !== 'place' && run.phase !=
 /** 유닛의 능력치: 등급, 겹친 횟수, 유물, 특성, 그리고 나온 유닛(uid)이면 족보까지 모두 곱한 값 */
 export function statsOf(run, u) {
   const J = JOBS[u.job], U = { ...UNITS[u.id], ...J }, j = { hp: 1, atk: 1, as: 1, ...J?.k }, k = GRADE_MUL[u.g] * (1 + RULES.up * u.up), t = run.traits, hands = u.uid ? handsOf(run) : [], power = hands.some(([id, c]) => id === 'triple' && c === u.id), fast = hands.some(([id]) => id === 'straight'), big = u.giant ? HANDS.four : { hp: 1, atk: 1 }, glass = count(run, 'glass') > 0;
-  return { ...U, giant: !!u.giant, power, range: U.range + (u.giant && U.range < 60 ? 12 : 0), cls: u.id, job: u.job, g: u.g, crit: U.crit ?? 0, hp: U.hp * j.hp * k * (1 + count(run, 'hp') * 0.1 + (t.hp ?? 0) * 0.04) * big.hp * (glass ? 0.5 : 1), atk: U.atk * j.atk * k * (1 + count(run, 'atk') * 0.1 + (t.atk ?? 0) * 0.04) * big.atk * (power ? HANDS.triple.v : 1) * (glass ? 2 : 1), as: U.as * j.as * (1 + (t.as ?? 0) * 0.03) * (fast ? HANDS.straight.as : 1) };
+  return { ...U, giant: !!u.giant, phoenix: u.phoenix ?? 0, power, range: U.range + (u.giant && U.range < 60 ? 12 : 0), cls: u.id, job: u.job, g: u.g, crit: U.crit ?? 0, hp: U.hp * j.hp * k * (1 + count(run, 'hp') * 0.1 + (t.hp ?? 0) * 0.04) * big.hp * (glass ? 0.5 : 1), atk: U.atk * j.atk * k * (1 + count(run, 'atk') * 0.1 + (t.atk ?? 0) * 0.04) * big.atk * (power ? HANDS.triple.v : 1) * (glass ? 2 : 1), as: U.as * j.as * (1 + (t.as ?? 0) * 0.03) * (fast ? HANDS.straight.as : 1) };
 }
 
 // ---- 상점과 유물 ------------------------------------------------------------------------------------------------------

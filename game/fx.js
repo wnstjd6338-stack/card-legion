@@ -24,6 +24,7 @@ export function createFx() {
       case 'cheer': F.rings.push({ x: e.x, y: e.y, r: e.r ?? 70, t: 0, life: 0.6, c: 0xf0c050 }); burst(e.x, e.y - 24, 10, GOLDEN, 50, 60, 0.6); break;
       case 'spirit': for (const [x, y] of e.at.slice(0, 24)) burst(x, y - 20, 4, e.id === 'dark' ? DARK : [0xfff4c0, 0xa8f8f0], 20, e.id === 'dark' ? 5 : 60, 0.6); break;
       case 'vanish': burst(e.x, e.y - 14, 40, DARK, 90, 30, 0.7); F.rings.push({ x: e.x, y: e.y, r: 34, t: 0, life: 0.5, c: 0x9444d4 }); sound('leap'); break;
+      case 'rebirth': F.rings.push({ x: e.x, y: e.y, r: 60, t: 0, life: 0.7, c: 0xf8b048 }); for (let i = 0; i < 5; i++) burst(e.x, e.y - i * 12, 14, FIRE, 40, 120, 0.8); sound('heal'); break;
       case 'coin': burst(e.x, e.y - 20, 5 + e.v, GOLDEN, 40, 90, 0.6); sound('pick'); break;
       case 'heal': burst(e.x, e.y - 14, 8, HEAL, 25, 50, 0.6); break;
       case 'stun': burst(e.x, e.y - 28, 8, GOLDEN, 45, 20, 0.5); break;

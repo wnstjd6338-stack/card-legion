@@ -52,7 +52,9 @@ export const CLASSES = Object.keys(UNITS);
 export const SETS = {
   multi: { name: '배율', color: '#ffd040', v: [2, 3], tier: ['유닛 2배', '유닛 3배'], desc: '나란히 붙은 칸만 센다. 이어진 칸에 꽂히면 유닛이 2배(2칸), 3배(4칸)로 나온다. x2, x3 칸과 곱해진다' },
   spirit: { name: '정령', color: '#58e8e0', v: [0.1, 0.2], dark: 0.15, tier: ['빛의 정령', '어둠의 정령'], desc: '나란히 붙은 칸만 센다. 2칸: 빛의 정령이 아군의 공격력과 공격 속도를 10% 올린다. 4칸: 20%로 강해지고, 어둠의 정령이 적의 공격력을 15% 낮추고 받는 피해를 15% 늘린다' },
-  rise: { name: '승급', color: '#ff7868', v: [1, 2], tier: ['별 +1', '별 +2'], desc: '나란히 붙은 칸만 센다. 이어진 칸에서 나오는 유닛의 별이 1개(2칸), 2개(4칸) 늘어난다. 6성까지' },
+  rise: { name: '승급', color: '#ff78c8', v: [1, 2], tier: ['별 +1', '별 +2'], desc: '나란히 붙은 칸만 센다. 이어진 칸에서 나오는 유닛의 별이 1개(2칸), 2개(4칸) 늘어난다. 6성까지' },
+  chain: { name: '연쇄', color: '#4c94ff', v: [1, 2], tier: ['옆 칸도 꽂힘', '양옆 모두, 족보도'], desc: '나란히 붙은 칸만 센다. 이어진 칸에 꽂히면 시계 방향 옆 칸(2칸), 양쪽 옆 칸(4칸)에도 꽂힌 것처럼 유닛이 나온다. 4칸이면 옆 칸도 족보에 센다' },
+  phoenix: { name: '불사조', color: '#ff8c2c', v: [1, 2], r: 56, dmg: 3, tier: ['쓰러지면 폭발', '한 번 부활'], desc: '나란히 붙은 칸만 센다. 이어진 칸에서 나온 유닛은 쓰러질 때 불길로 폭발한다(2칸). 4칸이면 폭발한 뒤 체력 절반으로 한 번 되살아난다' },
 };
 export const SET_IDS = Object.keys(SETS);
 
@@ -132,7 +134,7 @@ export const CYCLE = ['fight', 'fight', 'fight', 'elite', 'fight', 'fight', 'fig
 export const SHOP_EVERY = 5;
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..60. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.6, grow: 1.12, elite: 0.6, boss: 0.45, many: 2.4 };
+export const TUNE = { base: 0.64, grow: 1.123, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */
@@ -157,7 +159,7 @@ export const SOULS = { elite: 1, boss: 3 };
 
 export const RULES = {
   hearts: 3, darts: { unit: 3, trap: 2 }, x2: 0.1, x3: 0.05, up: 0.1,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
-  tiles: 3, trapTile: 0.3, setTile: 0.35, luckCap: 0.5, enrageAt: 60,                      // trapTile = 제시되는 타일이 함정일 확률, setTile = 유닛 타일에 세트가 붙을 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
+  tiles: 3, trapTile: 0.3, setTile: 0.45, luckCap: 0.5, enrageAt: 60,                      // trapTile = 제시되는 타일이 함정일 확률, setTile = 유닛 타일에 세트가 붙을 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
   gold: { fight: 12, elite: 22, boss: 45, round: 0.4 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율
   edit: { drop: 50, copy: 100 }, cells: [5, 15],                            // 상점에서 다트판의 칸을 지우는 값과 복사하는 값, 한 판에 남길 수 있는 칸 수의 범위

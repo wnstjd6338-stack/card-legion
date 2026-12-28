@@ -74,6 +74,7 @@ function drawUnit(r, u) {
   if (u.st.power && !u.st.clone && !u.dead) {                                       // 트리플을 맞춘 직업은 금빛 기운이 솟는다
     r.fx.style({ blend: 'alpha' }); const w = u.st.giant ? 28 : 15; r.fx.ellipse(x, y - 1, w, w * 0.42, 0xf0b040, 0.13); for (let i = 0; i < 7; i++) { const h = (G.t * 0.9 + i * 0.29) % 1; r.fx.rect(Math.round(x - w + ((i * 37) % (w * 2))), Math.round(y - h * w * 2.6), 2, 5, i % 2 ? 0xffe890 : 0xf0b040, 0.9 - h * 0.9); }
   }
+  if (u.st.phoenix && !u.st.clone && !u.dead) { r.fx.style({ blend: 'alpha' }); r.fx.ellipse(x, y - 1, 20, 8, 0xff7020, 0.45); r.fx.ellipse(x, y - 1, 13, 5, 0xffc040, 0.5); for (let i = 0; i < 9; i++) { const h = (G.t * 0.9 + i * 0.23) % 1; r.fx.rect(Math.round(x - 20 + ((i * 17) % 41) + Math.sin(G.t * 5 + i) * 2), Math.round(y - 2 - h * 56), 3, 3, [0xff5030, 0xff9830, 0xffe070][i % 3], 0.95 - h * 0.9); } }          // 불사조 세트의 불티
   if (u.st.g === 5 && !u.st.clone && !u.dead) {                                     // 6성의 발밑에는 빛 고리가 돈다
     r.fx.style({ blend: 'alpha' }); const k = 1 + 0.06 * Math.sin(G.t * 4 + u.id); r.fx.ellipse(x, y - 1, 21 * k, 9 * k, 0xff6088, 0.3); r.fx.ellipse(x, y - 1, 13, 5, 0xfce078, 0.28);
     for (let i = 0; i < 6; i++) { const a = G.t * 1.8 + i * 1.047, h = ((G.t * 0.7 + i * 0.37) % 1) * 26; r.fx.rect(Math.round(x + Math.cos(a) * 21), Math.round(y - 2 + Math.sin(a) * 8 - h), 2, 3, i % 2 ? 0xfce078 : 0xff6088, 0.9 - h / 34); }
@@ -144,7 +145,7 @@ const scene = {
     if (Q.get('auto') && (G.botT -= dt) < 0) { G.botT = 0.4; if (G.view !== 'run') newRun(); else if (!ended() && !G.battle) { bot.manage(G.run); reset(); startWave(); } }
     if (G.view !== 'run' || ended()) { G.fx.update(dt); return; }
     const r = G.run, made = []; if (D.hand && !halted() && (D.hand.t += dt) > S.SHOW) D.hand = null;
-    for (const { item, n, back, made: m } of halted() ? [] : fly(r, D.hand?.t < S.FREEZE ? 0 : dt)) { made.push(...m); sound.play('hit'); if (n > 1) sound.play('win'); sound.play(['pick', 'pick', 'up1', 'up2', 'up3', 'win'][item.g]); say(`${R.titleOf(item)}${n > 1 ? ` x${n}` : ''}!${back ? ' 다트가 돌아왔습니다' : ''}`); }
+    for (const { item, n, also, back, made: m } of halted() ? [] : fly(r, D.hand?.t < S.FREEZE ? 0 : dt)) { made.push(...m); sound.play('hit'); if (also.length) sound.play('magic'); if (n > 1) sound.play('win'); sound.play(['pick', 'pick', 'up1', 'up2', 'up3', 'win'][item.g]); say(`${R.titleOf(item)}${n > 1 ? ` x${n}` : ''}!${also.length ? ` 연쇄로 ${also.map((o) => R.nameOf(o.item)).join(', ')}도!` : ''}${back ? ' 다트가 돌아왔습니다' : ''}`); }
     if (made.length) { const T = HANDS[made.at(-1)[0]]; cheer(`${T.name}!`, T.color, made.map(([id, c]) => `${c ? `${UNITS[c].name} ` : ''}${HANDS[id].name}: ${HANDS[id].gain}`)); }
     if (halted() || !G.battle) G.fx.update(dt);
     else for (let i = 0; i < save.speed && G.battle; i++) { G.battle.update(dt); G.fx.take(G.battle.events, sound.play); G.fx.update(dt); if (G.battle.over?.t > 1.1) settle(); }

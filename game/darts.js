@@ -18,10 +18,10 @@ export const D = {};
 export const reset = () => Object.assign(D, { view: 'unit', fly: null, flash: null, hold: 0, turn: 0, cut: null, hand: null, rot: Math.random(), v: 1, stop: 0 });
 reset();
 
-// 돌 때마다 다시 칠하므로 점마다 달라지지 않는 값은 미리 구해 둔다. ZONE: 그 점의 부위, ANG: 각도(바퀴), EDGE: 칸 경계선으로 칠할 폭(바퀴), RAD: 가운데에서 떨어진 거리
-const ZONE = new Uint8Array(N * N), ANG = new Float32Array(N * N), EDGE = new Float32Array(N * N), RAD = new Float32Array(N * N), INK = abgr(C.ink), WIRE = abgr('#c8ccd4'), FLAT = [0, INK, WIRE, abgr('#e8eef4'), abgr('#46465e')], NAMES = ['rim', 'lip', 'two', 'deep', 'body', 'three'];
+// 돌 때마다 다시 칠하므로 점마다 달라지지 않는 값은 미리 구해 둔다. ZONE: 그 점의 부위, ANG: 각도(바퀴), EDGE: 칸 경계선으로 칠할 폭(바퀴)
+const ZONE = new Uint8Array(N * N), ANG = new Float32Array(N * N), EDGE = new Float32Array(N * N), INK = abgr(C.ink), WIRE = abgr('#c8ccd4'), FLAT = [0, INK, WIRE, abgr('#e8eef4'), abgr('#46465e')], NAMES = ['rim', 'lip', 'two', 'deep', 'body', 'three'];
 for (let i = 0; i < N * N; i++) {
-  const a = (i % N) - R, b = Math.floor(i / N) - R, q = Math.hypot(a, b); RAD[i] = q; ANG[i] = Math.atan2(a, -b) / TAU + 1; EDGE[i] = (q > P ? 1 : 0.7) / (TAU * Math.max(1, q));
+  const a = (i % N) - R, b = Math.floor(i / N) - R, q = Math.hypot(a, b); ANG[i] = Math.atan2(a, -b) / TAU + 1; EDGE[i] = (q > P ? 1 : 0.7) / (TAU * Math.max(1, q));
 }
 let sizes = '';
 /** 두 배, 세 배 칸은 유물을 얻으면 넓어진다: 넓이가 바뀔 때만 다시 나눈다 */
@@ -36,29 +36,36 @@ let key = '';
 /** 판의 바탕. 같은 판이 같은 만큼 돌아 있으면 다시 칠하지 않는다. 바깥 테두리의 색은 칸의 등급이다 */
 function paint(cells, turn) {
   const k = cells.map((c) => c.id + c.g + (c.set ?? '')).join() + turn + sizes; if (k === key) return; key = k; const off = 1 - (turn % 1), n = cells.length;
-  const T = cells.map((c, i) => { const b = tone((c.t === 'unit' ? UNITS : TRAPS)[c.id].color, i % 2 ? -0.22 : 0.12), z = { rim: GRADE_COLORS[c.g], lip: tone(GRADE_COLORS[c.g], -0.4), two: tone(X2, i % 2 ? -0.2 : 0.1), three: tone(X3, i % 2 ? -0.2 : 0.1), deep: tone(b, -0.18), body: b }; return NAMES.map((n) => abgr(z[n])); });
-  const M = cells.map((c, i) => c.set && [ui.motif[c.set], ...[-0.18, 0].map((k) => abgr(tone(SETS[c.set].color, k)))]);
-  for (let i = 0; i < N * N; i++) { const z = ZONE[i]; if (z < 5) { px[i] = FLAT[z]; continue; } const at = (ANG[i] + off) * n + 0.5, w = Math.floor(at), e = at - w, line = EDGE[i] * n; px[i] = e < line || 1 - e < line ? (z < 7 ? INK : WIRE) : (z === 8 || z === 9) && M[w % n]?.[0](((e - 0.5) * TAU * RAD[i]) / n, RAD[i]) ? M[w % n][z - 7] : T[w % n][z - 5]; }
+  const T = cells.map((c, i) => { const b = tone((c.t === 'unit' ? UNITS : TRAPS)[c.id].color, i % 2 ? -0.22 : 0.12), z = { rim: GRADE_COLORS[c.g], lip: tone(GRADE_COLORS[c.g], -0.4), two: tone(X2, i % 2 ? -0.2 : 0.1), three: tone(X3, i % 2 ? -0.2 : 0.1), deep: c.set ? tone(SETS[c.set].color, -0.62) : tone(b, -0.18), body: b }; return NAMES.map((n) => abgr(z[n])); });
+  for (let i = 0; i < N * N; i++) { const z = ZONE[i]; if (z < 5) { px[i] = FLAT[z]; continue; } const at = (ANG[i] + off) * n + 0.5, w = Math.floor(at), e = at - w, line = EDGE[i] * n; px[i] = e < line || 1 - e < line ? (z < 7 ? INK : WIRE) : T[w % n][z - 5]; }
   dx.putImageData(img, 0, 0);
 }
 /** 칸 가운데의 화면 자리. k = 가운데에서 떨어진 정도(0..1) */
 const mid = (i, k, turn) => { const a = (i / slices + turn) * TAU; return [CX + Math.sin(a) * P * k, CY - Math.cos(a) * P * k]; };
 const wedge = (i, turn) => { const a = ((i - 0.5) / slices + turn) * TAU - Math.PI / 2; ctx.beginPath(); ctx.moveTo(CX, CY); ctx.arc(CX, CY, P, a, a + TAU / slices); ctx.closePath(); };
+/** 세트의 테두리와 그림. 나란히 붙은 같은 세트는 사이의 선이 없어져 한 덩어리가 된다. 혼자 있으면 흐리다 */
+function frame(cells, i, turn, r) {
+  const c = cells[i], n = cells.length, on = chainOf(cells, c) > 1, a = ((i - 0.5) / n + turn) * TAU - Math.PI / 2, b = a + TAU / n, same = (d) => on && cells[(i + d + n) % n].set === c.set, side = (q, s) => { const x = -Math.sin(q) * s * 3, y = Math.cos(q) * s * 3; ctx.moveTo(CX + x + Math.cos(q) * 16, CY + y + Math.sin(q) * 16); ctx.lineTo(CX + x + Math.cos(q) * r, CY + y + Math.sin(q) * r); };
+  ctx.globalAlpha = on ? 1 : 0.5; for (const [w, col] of [[7, C.ink], [4, SETS[c.set].color]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(CX, CY, r, a, b + 0.005); if (!same(-1)) side(a, 1); if (!same(1)) side(b, -1); ctx.stroke(); }
+  const [x, y] = mid(i, 0.34, turn); ui.emblem(c.set, Math.round(x) - 9, Math.round(y) - 9); ctx.globalAlpha = 1;
+}
 /** 별 대신 쓰는 등급 점 */
 export function pips(g, x, y) { for (let i = 0; i <= g; i++) { const a = Math.round(x - (g + 1) * 3 + i * 6); rect(a, y, 5, 4, C.ink); rect(a + 1, y + 1, 3, 2, GRADE_COLORS[g]); } }
 /** 판 하나. glow = 밝힐 칸 { 번호: 색 }, darts = 꽂힌 다트, turn = 돌아간 바퀴 수. 그림은 돌아도 늘 똑바로 선다 */
 export function drawBoard(run, cells, t, glow = {}, darts = [], turn = 0) {
   slices = cells.length;
   ctx.globalAlpha = 0.4; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(CX + 3, CY + 6, R + 1, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; divide(ringsOf(run)); paint(cells, turn); ctx.drawImage(disc, CX - R, CY - R);
-  cells.forEach((c, i) => { if (chainOf(cells, c) < 2) return; const a = ((i - 0.5) / slices + turn) * TAU - Math.PI / 2; for (const [w, col] of [[8, C.ink], [5, SETS[c.set].color]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(CX, CY, P * ringsOf(run).two - 5, a, a + TAU / slices + 0.005); ctx.stroke(); } });          // 이어져서 켜진 세트는 x2 칸 바로 안쪽에 띠가 이어진다
+  cells.forEach((c, i) => { if (c.set) frame(cells, i, turn, P * ringsOf(run).two - 3); });
   for (const [i, col] of Object.entries(glow)) { wedge(Number(i), turn); ctx.fillStyle = col; ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 6); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
   cells.forEach((c, i) => {
     const [x, y] = mid(i, 0.72, turn).map(Math.round); if (c.t === 'unit') portrait(ctx, c.job ?? c.id, c.g, x - 1, y + 15, 1, { size: 0.75 }); else { rect(x - 16, y - 19, 32, 32, C.ink); rect(x - 15, y - 18, 30, 30, tone(TRAPS[c.id].color, -0.3)); ui.icon(c.id, x - 14, y - 17, 2); }
-    if (c.set) { rect(x - 25, y - 21, 16, 16, C.ink); ctx.globalAlpha = chainOf(cells, c) > 1 ? 1 : 0.4; ui.icon(c.set, x - 24, y - 20); ctx.globalAlpha = 1; }
     pips(c.g, x, y + 17); if (c.up) { const s = `+${c.up}`, w = ui.wide(s, 11); rect(x + 15 - w / 2, y - 20, w, 12, C.ink); text(s, x + 15, y - 19, { size: 11, align: 'center', color: C.good }); }
   });
   const base = chanceOf(run), y = ui.touch ? 61 : 59; [['x2', X2, CX - 68], ['x3', X3, CX + 4]].forEach(([n, col, x]) => { rect(x, y, 64, 15, C.ink); rect(x + 4, y + 4, 7, 7, col); text(`${n}  ${Math.round(base[n] * 100)}%`, x + 15, y + 2, { color: tone(col, 0.35) }); });
   const c = Math.cos(turn * TAU), s = Math.sin(turn * TAU), at = (d) => [CX + (d.x * c - d.y * s) * P, CY + (d.x * s + d.y * c) * P]; for (const d of darts) stick(...at(d));
+  if (D.flash?.board === cells[0].t) for (const d of D.flash.hits) for (const { cell } of d.also) {                       // 연쇄: 꽂힌 자리에서 옆 칸으로 번개가 튄다
+    const [a, b] = at(d), [e, f] = mid(cell, 0.72, turn); for (const [w, col] of [[6, '#1c3c90'], [3, '#78b8ff'], [1, '#ffffff']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a, b); for (let k = 1; k < 7; k++) { const j = Math.sin(k * 5.3 + Math.floor(t * 18) * 2.1) * 7; ctx.lineTo(a + ((e - a) * k) / 7 + j, b + ((f - b) * k) / 7 - j); } ctx.lineTo(e, f); ctx.stroke(); }
+  }
   if (D.flash?.board === cells[0].t) for (const d of D.flash.hits) if (d.n > 1) { const [a, b0] = at(d), b = Math.round(b0 - 22 - Math.min(1, D.flash.t * 4) * 6), col = d.n > 3 ? '#9444d4' : d.n > 2 ? X3 : X2; rect(a - 15, b - 1, 30, 18, C.ink); rect(a - 14, b, 28, 16, col); text(`x${d.n}`, a, b + 2, { align: 'center', size: 14, bold: true, color: '#ffffff' }); }
 }
 /** 꽂힌 다트. 끝이 (x, y)다 */
