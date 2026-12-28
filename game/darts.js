@@ -1,6 +1,6 @@
 // 도는 다트판: 그리기, 던지기, 날아가 꽂히는 연출. 어디에 꽂힐지는 rules.js가 정하고, 여기서는 보여주기만 한다.
 import { GRADE_COLORS, UNITS, SETS } from './data.js';
-import { cellAt, chainOf, chanceOf, ringsOf, throwDart } from './rules.js';
+import { canRedraw, cellAt, chainOf, chanceOf, ringsOf, throwDart } from './rules.js';
 import { portrait } from './art.js';
 import * as ui from './ui.js';
 
@@ -78,13 +78,15 @@ export function spotOf() { const x = (ptr.x - CX) / P, y = (ptr.y - CY) / P; ret
 /** 마우스나 손가락 아래의 칸 (멈춘 판에서) */
 export const cellUnder = (run) => { const s = spotOf(); return s ? cellAt(run, ...s) : -1; };
 
+/** 마우스나 손가락에 가장 가까운 꽂힌 다트의 번호 (멈춘 판에서) */
+export function dartUnder(run) { const c = Math.cos(D.rot * TAU), s = Math.sin(D.rot * TAU); let best = -1, near = ui.touch ? 34 : 24; run.stuck.forEach((d, i) => { const q = Math.hypot(CX + (d.x * c - d.y * s) * P + 6 - ptr.x, CY + (d.x * s + d.y * c) * P + 8 - ptr.y); if (q < near) { near = q; best = i; } }); return best; }
 /** 던질 수 있나: 판이 제 빠르기로 돌고, 날아가는 다트가 없을 때 */
 export const ready = (run) => run.phase === 'dart' && run.left > 0 && !D.fly && !D.hand && D.v === 1;
 /** 다트를 던진다. all = 남은 다트를 잇달아 모두 */
 export function toss(run, all) { D.flash = null; D.fly = []; do { const i = D.fly.length, turn = D.rot + SPIN * (FLIGHT + i * GAP); D.fly.push({ ...throwDart(run, turn), turn, u: (-i * GAP) / FLIGHT }); } while (all && run.left); }
 /** 판을 돌리고 다트를 날린다. 꽂히면 판이 잠깐 멈췄다 다시 돈다. 방금 꽂힌 다트들을 돌려준다 */
 export function fly(run, dt) {
-  if (D.stop > 0) D.stop -= dt; else { D.v = Math.min(1, D.v + dt * 3); D.rot = (D.rot + SPIN * D.v * dt) % 1; }
+  if (D.stop > 0) D.stop -= dt; else if (D.fly || !canRedraw(run)) { D.v = Math.min(1, D.v + dt * 3); D.rot = (D.rot + SPIN * D.v * dt) % 1; }
   if (D.flash && (D.flash.t += dt) > 0.8) D.flash = null; if (D.hold > 0) D.hold -= dt; if (!D.fly) return [];
   for (const f of D.fly) f.u += dt / FLIGHT; const hits = D.fly.filter((f) => f.u >= 1), rest = D.fly.filter((f) => f.u < 1); if (!hits.length) return hits; D.fly = rest.length ? rest : null; D.flash = { hits: [...(D.flash?.hits ?? []), ...hits], t: 0 };
   if (!D.fly) { Object.assign(D, { rot: hits.at(-1).turn % 1, v: 0, stop: 0.6 }); if (run.phase === 'place') D.hold = D.stop = 1.3; } return hits;

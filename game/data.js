@@ -60,10 +60,12 @@ export const SET_IDS = Object.keys(SETS);
 
 /** 족보: 이번 라운드에 던진 다트가 꽂힌 칸의 직업으로 센다. 조건이 맞은 것은 모두 함께 켜진다. 뒤로 갈수록 크게 알린다 */
 export const HANDS = {
+  pair: { name: '투페어', color: '#7cc860', hp: 1.2, gain: '모두 체력 +20%', desc: '두 직업에 다트 2발씩. 이번 라운드의 모든 아군 체력 +20%' },
   triple: { name: '트리플', color: '#f0b040', v: 1.5, gain: '공격력 +50%', desc: '같은 직업에 다트 3발. 이번 라운드 동안 그 직업의 공격력 +50%' },
-  straight: { name: '스트레이트', color: '#58c8f0', ward: 0.3, as: 1.3, gain: '모두 보호막, 공격 속도 +30%', desc: '다섯 직업에 모두 한 발씩. 모든 아군이 최대 체력의 30%만큼 보호막을 얻고 공격 속도 +30%' },
+  straight: { name: '스트레이트', color: '#58c8f0', ward: 0.6, as: 1.6, gain: '모두 보호막, 공격 속도 +60%', desc: '다섯 직업에 모두 한 발씩. 모든 아군이 최대 체력의 60%만큼 보호막을 얻고 공격 속도 +60%' },
   house: { name: '풀하우스', color: '#c078f8', gain: '모든 유닛 별 +1', desc: '트리플에 다른 직업 2발. 이번 라운드의 모든 유닛 별 +1 (6성까지)' },
   four: { name: '포카드', color: '#ff5c70', hp: 5, atk: 3, gain: '거대 유닛 등장', desc: '같은 직업에 다트 4발. 체력 5배, 공격력 3배의 거대한 유닛이 하나 더 나온다' },
+  five: { name: '파이브카드', color: '#fff0a0', gain: '거대 유닛 둘 더!', desc: '같은 직업에 다트 5발. 포카드의 거대한 유닛에 더해 둘이 더 나온다' },
 };
 
 const pc = (v) => `${Math.round(v * 100)}%`, sec = (v) => `${Number(v.toFixed(1))}초`;
@@ -79,7 +81,6 @@ export const TRAP_IDS = Object.keys(TRAPS);
 
 /** 유물: 상점에서만 산다. legend = 보스를 이기면 고르는 전설 유물 (상점에는 없고 하나씩만). 겹쳐 살 수 있고 산 만큼 더해진다. max = 살 수 있는 수 (없으면 제한 없음). cost = 첫 가격 */
 export const RELICS = {
-  dart: { name: '여분의 다트', color: '#a04838', cost: 70, desc: '라운드마다 다트 +1' },
   shield: { name: '수호의 방패', color: '#3c64a0', cost: 50, max: 3, desc: '전투 시작 때 아군 최대 체력의 20%만큼 보호막' },
   hp: { name: '거인의 심장', color: '#84243c', cost: 30, desc: '모든 아군 최대 체력 +10%' },
   atk: { name: '전사의 검', color: '#8c5c2c', cost: 30, desc: '모든 아군 공격력 +10%' },
@@ -93,7 +94,7 @@ export const RELICS = {
   oneway: { legend: true, name: '외길', color: '#8c3c24', desc: '다트판에 직업이 두 종류 이하면 모든 유닛 별 +1' },
   glass: { legend: true, name: '유리 군단', color: '#3c7c8c', desc: '모든 아군의 공격력 2배. 대신 체력이 절반' },
   trapper: { legend: true, name: '함정 장인', color: '#5c4c2c', desc: '다섯 가지 함정이 하나씩 더 깔린다. 모든 함정이 부서지지 않고 계속 터진다' },
-  gambler: { legend: true, name: '도박사의 손', color: '#6c2470', desc: '모든 족보에 필요한 다트가 한 발 줄어든다' },
+  gambler: { legend: true, name: '도박사의 손', color: '#6c2470', desc: '라운드마다 다 던진 뒤, 꽂힌 다트 하나를 뽑아 다시 던질 수 있다' },
 };
 export const RELIC_IDS = Object.keys(RELICS).filter((id) => !RELICS[id].legend), LEGEND_IDS = Object.keys(RELICS).filter((id) => RELICS[id].legend);
 
@@ -130,7 +131,7 @@ export const ROWS = 10;
 export const CYCLE = ['fight', 'fight', 'elite', 'fight', 'boss'];
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..30. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.62, grow: 1.253, elite: 0.6, boss: 0.45, many: 2.4 };
+export const TUNE = { base: 1.15, grow: 1.227, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */
@@ -147,14 +148,14 @@ export const TRAITS = {
   as: { name: '민첩', icon: 'as', cost: [1, 2, 3, 4, 5], desc: (l) => `모든 아군 공격 속도 +${l * 3}%` },
   luck: { name: '밑천', icon: 'gold', cost: [2, 3, 4], desc: (l) => `도전을 시작할 때 금화 +${l * 20}` },
   reroll: { name: '여유', icon: 'echo', cost: [3, 5], desc: (l) => `상점마다 진열 ${l}회 무료 교체` },
-  pick: { name: '보급', icon: 'dart', cost: [8], desc: (l) => `첫 ${l * 5}라운드 다트 +1` },
+  pick: { name: '안목', icon: 'again', cost: [8], desc: (l) => `라운드마다 타일 다시 뽑기 +${l}회` },
   heart: { name: '불굴', icon: 'ward', cost: [8], desc: (l) => `목숨 +${l}` },
   relic: { name: '유산', icon: 'grail', cost: [10], desc: (l) => `무작위 유물 ${l}개로 시작` },
 };
 export const SOULS = { elite: 2, boss: 3 };
 
 export const RULES = {
-  hearts: 3, darts: 3, x2: 0.1, x3: 0.05, up: 0.2,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
+  hearts: 3, darts: 5, x2: 0.1, x3: 0.05, up: 0.2,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
   tiles: 3, setTile: 0.6, luckCap: 0.5, enrageAt: 60,                      // setTile = 타일에 세트가 붙을 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
   gold: { fight: 24, elite: 44, boss: 90, round: 1.6 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율

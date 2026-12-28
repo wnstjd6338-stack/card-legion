@@ -146,7 +146,8 @@ const scene = {
     if (G.view !== 'run' || ended()) { G.fx.update(dt); return; }
     const r = G.run, made = []; if (D.hand && !halted() && (D.hand.t += dt) > S.SHOW) D.hand = null;
     for (const { item, n, also, back, made: m } of halted() ? [] : fly(r, D.hand?.t < S.FREEZE ? 0 : dt)) { made.push(...m); sound.play('hit'); if (also.length) sound.play('magic'); if (n > 1) sound.play('win'); sound.play(['pick', 'pick', 'up1', 'up2', 'up3', 'win'][item.g]); say(`${R.titleOf(item)}${n > 1 ? ` x${n}` : ''}!${also.length ? ` 연쇄로 ${also.map((o) => R.nameOf(o.item)).join(', ')}도!` : ''}${back ? ' 다트가 돌아왔습니다' : ''}`); }
-    if (made.length) { const T = HANDS[made.at(-1)[0]]; cheer(`${T.name}!`, T.color, made.map(([id, c]) => `${c ? `${UNITS[c].name} ` : ''}${HANDS[id].name}: ${HANDS[id].gain}`)); }
+    if (made.length && made.every(([id]) => id === 'pair')) { say(`투페어! ${HANDS.pair.gain}`); sound.play('up1'); }          // 자주 뜨므로 작게 알린다
+    else if (made.length) { const T = HANDS[made.at(-1)[0]]; cheer(`${T.name}!`, T.color, made.map(([id, c]) => `${c ? `${UNITS[c].name} ` : ''}${HANDS[id].name}: ${HANDS[id].gain}`)); }
     if (halted() || !G.battle) G.fx.update(dt);
     else for (let i = 0; i < save.speed && G.battle; i++) { G.battle.update(dt); G.fx.take(G.battle.events, sound.play); G.fx.update(dt); if (G.battle.over?.t > 1.1) settle(); }
     if (r.ch === CHAPTERS.length - 1) warmUp();
