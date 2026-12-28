@@ -1,6 +1,6 @@
 // 도는 다트판: 그리기, 던지기, 날아가 꽂히는 연출. 어디에 꽂힐지는 rules.js가 정하고, 여기서는 보여주기만 한다.
 import { GRADE_COLORS, TRAPS, UNITS, SETS } from './data.js';
-import { cellAt, chanceOf, ringsOf, throwDart } from './rules.js';
+import { cellAt, chainOf, chanceOf, ringsOf, throwDart } from './rules.js';
 import { portrait } from './art.js';
 import * as ui from './ui.js';
 
@@ -50,10 +50,11 @@ export function pips(g, x, y) { for (let i = 0; i <= g; i++) { const a = Math.ro
 export function drawBoard(run, cells, t, glow = {}, darts = [], turn = 0) {
   slices = cells.length;
   ctx.globalAlpha = 0.4; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(CX + 3, CY + 6, R + 1, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; divide(ringsOf(run)); paint(cells, turn); ctx.drawImage(disc, CX - R, CY - R);
+  cells.forEach((c, i) => { if (chainOf(cells, c) < 2) return; const a = ((i - 0.5) / slices + turn) * TAU - Math.PI / 2; for (const [w, col] of [[8, C.ink], [5, SETS[c.set].color]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(CX, CY, P * ringsOf(run).two - 5, a, a + TAU / slices + 0.005); ctx.stroke(); } });          // 이어져서 켜진 세트는 x2 칸 바로 안쪽에 띠가 이어진다
   for (const [i, col] of Object.entries(glow)) { wedge(Number(i), turn); ctx.fillStyle = col; ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 6); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
   cells.forEach((c, i) => {
     const [x, y] = mid(i, 0.72, turn).map(Math.round); if (c.t === 'unit') portrait(ctx, c.job ?? c.id, c.g, x - 1, y + 15, 1, { size: 0.75 }); else { rect(x - 16, y - 19, 32, 32, C.ink); rect(x - 15, y - 18, 30, 30, tone(TRAPS[c.id].color, -0.3)); ui.icon(c.id, x - 14, y - 17, 2); }
-    if (c.set) { rect(x - 25, y - 21, 16, 16, C.ink); ui.icon(c.set, x - 24, y - 20); }
+    if (c.set) { rect(x - 25, y - 21, 16, 16, C.ink); ctx.globalAlpha = chainOf(cells, c) > 1 ? 1 : 0.4; ui.icon(c.set, x - 24, y - 20); ctx.globalAlpha = 1; }
     pips(c.g, x, y + 17); if (c.up) { const s = `+${c.up}`, w = ui.wide(s, 11); rect(x + 15 - w / 2, y - 20, w, 12, C.ink); text(s, x + 15, y - 19, { size: 11, align: 'center', color: C.good }); }
   });
   const base = chanceOf(run), y = ui.touch ? 61 : 59; [['x2', X2, CX - 68], ['x3', X3, CX + 4]].forEach(([n, col, x]) => { rect(x, y, 64, 15, C.ink); rect(x + 4, y + 4, 7, 7, col); text(`${n}  ${Math.round(base[n] * 100)}%`, x + 15, y + 2, { color: tone(col, 0.35) }); });

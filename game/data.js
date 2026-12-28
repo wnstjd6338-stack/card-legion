@@ -48,11 +48,11 @@ export const JOBS = {
 export const jobsAt = (g) => Object.keys(JOBS).filter((j) => !!JOBS[j].top === (g === 5));
 export const CLASSES = Object.keys(UNITS);
 
-/** 세트: 유닛 타일에 가끔 붙는다. 유닛 판에 놓인 장수로 세고 2장과 4장에서 켜진다. v = [2장, 4장]의 값, tier = 짧은 설명 */
+/** 세트: 유닛 타일에 가끔 붙는다. 유닛 판에서 나란히 붙은 칸만 세고 2칸과 4칸에서 켜진다. v = [2칸, 4칸]의 값, tier = 짧은 설명 */
 export const SETS = {
-  multi: { name: '배율', color: '#ffd040', v: [2, 3], tier: ['유닛 2배', '유닛 3배'], desc: '이 세트의 칸에 꽂히면 유닛이 2배(2장), 3배(4장)로 나온다. x2, x3 칸과 곱해진다' },
-  spirit: { name: '정령', color: '#58e8e0', v: [0.1, 0.2], dark: 0.15, tier: ['빛의 정령', '어둠의 정령'], desc: '2장: 빛의 정령이 아군의 공격력과 공격 속도를 10% 올린다. 4장: 20%로 강해지고, 어둠의 정령이 적의 공격력을 15% 낮추고 받는 피해를 15% 늘린다' },
-  rise: { name: '승급', color: '#ff7868', v: [1, 2], tier: ['별 +1', '별 +2'], desc: '이 세트의 칸에서 나오는 유닛의 별이 1개(2장), 2개(4장) 늘어난다. 6성까지' },
+  multi: { name: '배율', color: '#ffd040', v: [2, 3], tier: ['유닛 2배', '유닛 3배'], desc: '나란히 붙은 칸만 센다. 이어진 칸에 꽂히면 유닛이 2배(2칸), 3배(4칸)로 나온다. x2, x3 칸과 곱해진다' },
+  spirit: { name: '정령', color: '#58e8e0', v: [0.1, 0.2], dark: 0.15, tier: ['빛의 정령', '어둠의 정령'], desc: '나란히 붙은 칸만 센다. 2칸: 빛의 정령이 아군의 공격력과 공격 속도를 10% 올린다. 4칸: 20%로 강해지고, 어둠의 정령이 적의 공격력을 15% 낮추고 받는 피해를 15% 늘린다' },
+  rise: { name: '승급', color: '#ff7868', v: [1, 2], tier: ['별 +1', '별 +2'], desc: '나란히 붙은 칸만 센다. 이어진 칸에서 나오는 유닛의 별이 1개(2칸), 2개(4칸) 늘어난다. 6성까지' },
 };
 export const SET_IDS = Object.keys(SETS);
 
@@ -132,7 +132,7 @@ export const CYCLE = ['fight', 'fight', 'fight', 'elite', 'fight', 'fight', 'fig
 export const SHOP_EVERY = 5;
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..60. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.5, grow: 1.107, elite: 0.6, boss: 0.45, many: 2.4 };
+export const TUNE = { base: 0.6, grow: 1.12, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */

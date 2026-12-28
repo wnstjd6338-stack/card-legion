@@ -26,7 +26,7 @@ export function manage(run, skill = 1, rng = Math.random) {
 function tile(run, skill, rng) {
   if (!skill) { const k = Math.floor(rng() * run.offer.length); return void R.putTile(run, k, Math.floor(rng() * run.boards[run.offer[k].t].length)); }
   let best = null; run.offer.forEach((o, k) => run.boards[o.t].forEach((c, i) => {
-    const s = gainOf(run, o.t, run.boards[o.t].with(i, R.laid(run, o, i)));
+    const s = gainOf(run, o.t, R.laid(run, o, i));
     if (!best || s > best.s) best = { s, k, i };
   })); if (best.s < 0.05 && R.reroll(run)) return; if (best.s > 0) R.putTile(run, best.k, best.i); else R.skipTile(run);
 }
