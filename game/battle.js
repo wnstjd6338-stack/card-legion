@@ -1,12 +1,12 @@
 // 자동 전투. 적은 오른쪽에 진을 치고 있다가 달려들고, 아군은 놓인 자리에서 싸운다. 적이 함정을 밟으면 터진다.
 // 같은 배치·적·시드면 항상 같은 결과. 화면은 units, shots, traps를 읽고 events를 받아 그린다.
 import { ENEMIES, RULES, TRAPS, HANDS, SETS } from './data.js';
-import { rngFrom, statsOf, encounter, trapValue, count, spiritsOf, handsOf, FIELD } from './rules.js';
+import { rngFrom, statsOf, encounter, count, spiritsOf, handsOf, FIELD } from './rules.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
 export function createBattle(run, seed, S = encounter(run)) {
   const rng = rngFrom(seed), B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, boss: null, kills: 0, gold: 0, total: S.foes.length, jobs: new Set(), dmg: new Map(), spirits: spiritsOf(run), pulse: 0.5,        // dmg = 유닛과 함정(run의 것)마다 준 피해
-    traps: run.traps.map((t) => ({ kind: 'trap', src: t, st: {}, side: 0, x: t.x, y: t.y, r: TRAPS[t.id].r, v: trapValue(t), uses: count(run, 'trapper') ? Infinity : RULES.trap.uses, cd: 0, hot: 0 })) };
+    traps: run.traps.map((t) => ({ kind: 'trap', src: t, st: {}, side: 0, x: t.x, y: t.y, r: TRAPS[t.id].r, v: TRAPS[t.id].v, uses: count(run, 'trapper') ? Infinity : RULES.trap.uses, cd: 0, hot: 0 })) };
   let id = 0; const { light, dark } = B.spirits, ward = 0.2 * count(run, 'shield') + (handsOf(run).some(([h]) => h === 'straight') ? HANDS.straight.ward : 0);
   const emit = (type, o) => { if (B.events.length < 400) B.events.push({ type, ...o }); }, alive = (side) => B.units.filter((u) => u.side === side && !u.dead);
 
@@ -65,7 +65,7 @@ export function createBattle(run, seed, S = encounter(run)) {
   function trigger(z, dt, foes) {
     z.cd -= dt; z.hot -= dt; if (!z.uses || z.cd > 0 || !foes.some((f) => !f.dead && dist(f, z) <= RULES.trap.touch + (f.st.boss ? 8 : 0))) return;
     z.uses--; z.cd = RULES.trap.wait; z.hot = 0.35; const id = z.src.id; emit('trap', { x: z.x, y: z.y, r: z.r, id });
-    for (const f of foes) if (!f.dead && dist(f, z) <= z.r + (f.st.boss ? 14 : 5)) { if (id === 'spike') hurt(f, z.v, z); else if (id === 'fire') burn(f, z.v / 3, z); else afflict(f, id === 'ice' ? { freeze: z.v } : id === 'tar' ? { slow: z.v } : { vuln: z.v }, z); }
+    for (const f of foes) if (!f.dead && dist(f, z) <= z.r + (f.st.boss ? 14 : 5)) { const d = f.max * z.v * (f.st.boss ? RULES.trap.boss : 1); if (id === 'spike') hurt(f, d, z); else if (id === 'fire') burn(f, d / 3, z); else afflict(f, id === 'ice' ? { freeze: z.v } : id === 'tar' ? { slow: z.v } : { vuln: z.v }, z); }
   }
 
   // ---- 공격 ---------------------------------------------------------------------------------------------------------

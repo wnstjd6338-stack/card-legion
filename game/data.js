@@ -48,7 +48,7 @@ export const JOBS = {
 export const jobsAt = (g) => Object.keys(JOBS).filter((j) => !!JOBS[j].top === (g === 5));
 export const CLASSES = Object.keys(UNITS);
 
-/** 세트: 유닛 타일에 가끔 붙는다. 유닛 판에서 나란히 붙은 칸만 세고 2칸과 4칸에서 켜진다. v = [2칸, 4칸]의 값, tier = 짧은 설명 */
+/** 세트: 타일에 가끔 붙는다. 다트판에서 나란히 붙은 칸만 세고 2칸과 4칸에서 켜진다. v = [2칸, 4칸]의 값, tier = 짧은 설명 */
 export const SETS = {
   multi: { name: '배율', color: '#ffd040', v: [2, 3], tier: ['유닛 2배', '유닛 3배'], desc: '나란히 붙은 칸만 센다. 이어진 칸에 꽂히면 유닛이 2배(2칸), 3배(4칸)로 나온다. x2, x3 칸과 곱해진다' },
   spirit: { name: '정령', color: '#58e8e0', v: [0.1, 0.2], dark: 0.15, tier: ['빛의 정령', '어둠의 정령'], desc: '나란히 붙은 칸만 센다. 2칸: 빛의 정령이 아군의 공격력과 공격 속도를 10% 올린다. 4칸: 20%로 강해지고, 어둠의 정령이 적의 공격력을 15% 낮추고 받는 피해를 15% 늘린다' },
@@ -58,7 +58,7 @@ export const SETS = {
 };
 export const SET_IDS = Object.keys(SETS);
 
-/** 족보: 이번 라운드에 던진 유닛 다트가 꽂힌 칸의 직업으로 센다. 조건이 맞은 것은 모두 함께 켜진다. 뒤로 갈수록 크게 알린다 */
+/** 족보: 이번 라운드에 던진 다트가 꽂힌 칸의 직업으로 센다. 조건이 맞은 것은 모두 함께 켜진다. 뒤로 갈수록 크게 알린다 */
 export const HANDS = {
   triple: { name: '트리플', color: '#f0b040', v: 1.5, gain: '공격력 +50%', desc: '같은 직업에 다트 3발. 이번 라운드 동안 그 직업의 공격력 +50%' },
   straight: { name: '스트레이트', color: '#58c8f0', ward: 0.3, as: 1.3, gain: '모두 보호막, 공격 속도 +30%', desc: '다섯 직업에 모두 한 발씩. 모든 아군이 최대 체력의 30%만큼 보호막을 얻고 공격 속도 +30%' },
@@ -67,22 +67,19 @@ export const HANDS = {
 };
 
 const pc = (v) => `${Math.round(v * 100)}%`, sec = (v) => `${Number(v.toFixed(1))}초`;
-/** 함정. 전투 전에 길에 놓고, 적이 밟으면 둘레 r 안의 적 모두에게 걸린다. RULES.trap.uses번 쓰면 부서진다. dmg가 있으면 v는 피해, 없으면 지속 시간(초) */
+/** 함정. 적이 밟으면 둘레 r 안의 적 모두에게 걸린다. RULES.trap.uses번 터지면 부서진다. 유물로 얻고, 가진 수만큼 전투마다 저절로 깔린다. v = 가시와 불은 최대 체력에 대한 피해 비율 (보스는 RULES.trap.boss배), 나머지는 지속 시간(초) */
 export const TRAPS = {
-  spike: { name: '가시 함정', color: '#6c6478', r: 34, dmg: true, v: 90, desc: (v) => `밟은 곳의 적들에게 ${Math.round(v)} 피해` },
-  fire: { name: '불 함정', color: '#a04424', r: 42, dmg: true, v: 115, desc: (v) => `밟은 곳의 적들을 불태워 3초 동안 ${Math.round(v)} 피해` },
-  ice: { name: '얼음 함정', color: '#3c84a8', r: 40, v: 1.4, desc: (v) => `밟은 곳의 적들을 ${sec(v)} 동안 얼린다 (보스는 40%)` },
-  tar: { name: '끈끈이 함정', color: '#84642c', r: 48, v: 4, desc: (v) => `밟은 곳의 적들을 ${sec(v)} 동안 60% 느리게 한다 (보스는 40%)` },
-  curse: { name: '저주 함정', color: '#7c3484', r: 48, v: 5, desc: (v) => `밟은 곳의 적들이 ${sec(v)} 동안 피해를 40% 더 받는다` },
+  spike: { name: '가시 함정', color: '#6c6478', r: 34, v: 0.15, desc: '밟은 곳의 적들에게 최대 체력의 15% 피해' },
+  fire: { name: '불 함정', color: '#a04424', r: 42, v: 0.2, desc: '밟은 곳의 적들을 불태워 3초 동안 최대 체력의 20% 피해' },
+  ice: { name: '얼음 함정', color: '#3c84a8', r: 40, v: 1.6, desc: '밟은 곳의 적들을 1.6초 동안 얼린다' },
+  tar: { name: '끈끈이 함정', color: '#84642c', r: 48, v: 5, desc: '밟은 곳의 적들을 5초 동안 60% 느리게 한다' },
+  curse: { name: '저주 함정', color: '#7c3484', r: 48, v: 6, desc: '밟은 곳의 적들이 6초 동안 피해를 40% 더 받는다' },
 };
 export const TRAP_IDS = Object.keys(TRAPS);
-/** 함정 등급마다 지속 시간에 곱하는 값 (피해는 GRADE_MUL을 쓴다) */
-export const TRAP_TIME = [1, 1.2, 1.45, 1.75, 2.1];
 
 /** 유물: 상점에서만 산다. legend = 보스를 이기면 고르는 전설 유물 (상점에는 없고 하나씩만). 겹쳐 살 수 있고 산 만큼 더해진다. max = 살 수 있는 수 (없으면 제한 없음). cost = 첫 가격 */
 export const RELICS = {
-  dart: { name: '여분의 다트', color: '#a04838', cost: 70, desc: '라운드마다 유닛 다트 +1' },
-  trapdart: { name: '사냥꾼의 다트', color: '#3c7450', cost: 45, desc: '라운드마다 함정 다트 +1' },
+  dart: { name: '여분의 다트', color: '#a04838', cost: 70, desc: '라운드마다 다트 +1' },
   shield: { name: '수호의 방패', color: '#3c64a0', cost: 50, max: 3, desc: '전투 시작 때 아군 최대 체력의 20%만큼 보호막' },
   hp: { name: '거인의 심장', color: '#84243c', cost: 30, desc: '모든 아군 최대 체력 +10%' },
   atk: { name: '전사의 검', color: '#8c5c2c', cost: 30, desc: '모든 아군 공격력 +10%' },
@@ -91,16 +88,17 @@ export const RELICS = {
   triple: { name: '세쌍둥이 과녁', color: '#8c2c34', cost: 30, max: 5, desc: 'x3 칸에 꽂힐 확률 +3%' },
   again: { name: '운명의 주사위', color: '#2c6478', cost: 35, desc: '타일을 고를 때 다시 뽑기 +1회' },
   offer: { name: '타일 상자', color: '#6c4890', cost: 60, max: 1, desc: '라운드가 끝날 때 고를 수 있는 타일 +1' },
+  ...Object.fromEntries(TRAP_IDS.map((id) => [id, { name: TRAPS[id].name, color: TRAPS[id].color, cost: 40, max: 3, desc: `전투마다 길에 하나씩 저절로 깔린다. ${TRAPS[id].desc}` }])),
   echodart: { legend: true, name: '메아리 다트', color: '#2c4c9c', desc: 'x3 칸에 꽂히면 다트를 하나 돌려받는다' },
-  oneway: { legend: true, name: '외길', color: '#8c3c24', desc: '유닛 판에 직업이 두 종류 이하면 모든 유닛 별 +1' },
+  oneway: { legend: true, name: '외길', color: '#8c3c24', desc: '다트판에 직업이 두 종류 이하면 모든 유닛 별 +1' },
   glass: { legend: true, name: '유리 군단', color: '#3c7c8c', desc: '모든 아군의 공격력 2배. 대신 체력이 절반' },
-  trapper: { legend: true, name: '함정 장인', color: '#5c4c2c', desc: '함정이 부서지지 않고 전투 내내 계속 터진다' },
+  trapper: { legend: true, name: '함정 장인', color: '#5c4c2c', desc: '다섯 가지 함정이 하나씩 더 깔린다. 모든 함정이 부서지지 않고 계속 터진다' },
   gambler: { legend: true, name: '도박사의 손', color: '#6c2470', desc: '모든 족보에 필요한 다트가 한 발 줄어든다' },
 };
 export const RELIC_IDS = Object.keys(RELICS).filter((id) => !RELICS[id].legend), LEGEND_IDS = Object.keys(RELICS).filter((id) => RELICS[id].legend);
 
 /** 타일 등급이 나올 확률: [라운드, 1성부터 6성까지]. 사이의 라운드는 이어서 계산한다 */
-export const TILE_ODDS = [[1, [0.8, 0.18, 0.02, 0, 0, 0]], [20, [0.42, 0.34, 0.17, 0.06, 0.01, 0]], [40, [0.15, 0.3, 0.3, 0.17, 0.07, 0.01]], [60, [0.05, 0.17, 0.3, 0.27, 0.16, 0.05]]];
+export const TILE_ODDS = [[1, [0.8, 0.18, 0.02, 0, 0, 0]], [10, [0.42, 0.34, 0.17, 0.06, 0.01, 0]], [20, [0.15, 0.3, 0.3, 0.17, 0.07, 0.01]], [30, [0.05, 0.17, 0.3, 0.27, 0.16, 0.05]]];
 
 /** 적. cost = 편성 점수, base = 같은 행동을 하는 적, elite = 정예 */
 export const ENEMIES = {
@@ -114,27 +112,25 @@ export const ENEMIES = {
   shamanE: { name: '대주술사', base: 'shaman', elite: true, hp: 600, atk: 42, as: 0.7, range: 165, speed: 24, armor: 0.1, heal: 0.14 },
   knightE: { name: '흑기사 단장', base: 'knight', elite: true, hp: 1150, atk: 56, as: 0.8, range: 26, speed: 34, armor: 0.35 },
   goblinK: { name: '고블린 왕', base: 'goblin', hp: 1100, atk: 30, as: 0.8, range: 30, speed: 26, armor: 0.05, boss: true, slam: 6, summon: [0.6], calls: { goblin: 4 } },
-  shamanK: { name: '저주의 대주술사', base: 'shaman', hp: 1500, atk: 48, as: 0.6, range: 165, speed: 20, armor: 0.1, heal: 0.12, boss: true, meteor: 5, summon: [0.5], calls: { bones: 3 } },
+  shamanK: { name: '저주의 대주술사', base: 'shaman', hp: 1300, atk: 42, as: 0.6, range: 165, speed: 20, armor: 0.1, heal: 0.12, boss: true, meteor: 5, summon: [0.5], calls: { bones: 3 } },
   ogreK: { name: '피의 오우거', base: 'ogre', hp: 2300, atk: 56, as: 0.55, range: 34, speed: 22, armor: 0.2, boss: true, slam: 5, summon: [0.5], calls: { orc: 2 } },
   ogre: { name: '오우거 대장', hp: 1900, atk: 46, as: 0.5, range: 32, speed: 20, armor: 0.1, boss: true, slam: 5.5 },
   general: { name: '흑철 대장군', base: 'knight', hp: 2300, atk: 58, as: 0.75, range: 34, speed: 24, armor: 0.3, boss: true, slam: 6.5, summon: [0.6], calls: { knight: 2 } },
   demon: { name: '마왕', hp: 2500, atk: 50, as: 0.65, range: 34, speed: 22, armor: 0.2, boss: true, slam: 6, meteor: 4.5, summon: [0.7, 0.4], calls: { goblin: 2, bones: 2 } },
 };
 
-/** 챕터. 20라운드씩. bosses = [10라운드, 20라운드], pool = [적, 나오기 시작하는 라운드], budget = 편성 점수 [첫 라운드, 라운드마다 +] */
+/** 챕터. 10라운드씩. bosses = [5라운드, 10라운드], pool = [적, 나오기 시작하는 라운드], budget = 편성 점수 [첫 라운드, 라운드마다 +] */
 export const CHAPTERS = [
-  { name: '어둠의 숲', bosses: ['goblinK', 'ogre'], guard: { goblin: 2 }, elites: ['goblinE', 'orcE'], pool: [['goblin', 0], ['bones', 2], ['orc', 6]], budget: [2, 0.25] },
-  { name: '황혼의 폐허', bosses: ['shamanK', 'general'], guard: { bones: 2 }, elites: ['orcE', 'shamanE'], pool: [['goblin', 0], ['bones', 0], ['orc', 0], ['shaman', 2], ['knight', 8]], budget: [6, 0.2] },
-  { name: '마왕성', bosses: ['ogreK', 'demon'], guard: { knight: 1 }, elites: ['shamanE', 'knightE'], pool: [['bones', 0], ['orc', 0], ['shaman', 0], ['knight', 0]], budget: [8, 0.2] },
+  { name: '어둠의 숲', bosses: ['goblinK', 'ogre'], guard: { goblin: 2 }, elites: ['goblinE', 'orcE'], pool: [['goblin', 0], ['bones', 1], ['orc', 3]], budget: [2, 0.5] },
+  { name: '황혼의 폐허', bosses: ['shamanK', 'general'], guard: { bones: 2 }, elites: ['orcE', 'shamanE'], pool: [['goblin', 0], ['bones', 0], ['orc', 0], ['shaman', 1], ['knight', 4]], budget: [6, 0.4] },
+  { name: '마왕성', bosses: ['ogreK', 'demon'], guard: { knight: 1 }, elites: ['shamanE', 'knightE'], pool: [['bones', 0], ['orc', 0], ['shaman', 0], ['knight', 0]], budget: [8, 0.4] },
 ];
-export const ROWS = 20;
-/** 10라운드마다 되풀이되는 순서 */
-export const CYCLE = ['fight', 'fight', 'fight', 'elite', 'fight', 'fight', 'fight', 'fight', 'elite', 'boss'];
-/** 이만큼의 라운드를 마칠 때마다 상점이 열린다 */
-export const SHOP_EVERY = 5;
+export const ROWS = 10;
+/** 5라운드마다 되풀이되는 순서. 정예와 보스를 이기면 상점이 열린다 */
+export const CYCLE = ['fight', 'fight', 'elite', 'fight', 'boss'];
 export const TOTAL = CHAPTERS.length * ROWS;
-/** 적 능력치 배율: round = 1..60. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.64, grow: 1.123, elite: 0.6, boss: 0.45, many: 2.4 };
+/** 적 능력치 배율: round = 1..30. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
+export const TUNE = { base: 0.62, grow: 1.253, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */
@@ -151,18 +147,18 @@ export const TRAITS = {
   as: { name: '민첩', icon: 'as', cost: [1, 2, 3, 4, 5], desc: (l) => `모든 아군 공격 속도 +${l * 3}%` },
   luck: { name: '밑천', icon: 'gold', cost: [2, 3, 4], desc: (l) => `도전을 시작할 때 금화 +${l * 20}` },
   reroll: { name: '여유', icon: 'echo', cost: [3, 5], desc: (l) => `상점마다 진열 ${l}회 무료 교체` },
-  pick: { name: '보급', icon: 'dart', cost: [8], desc: (l) => `첫 ${l * 5}라운드 유닛 다트 +1` },
+  pick: { name: '보급', icon: 'dart', cost: [8], desc: (l) => `첫 ${l * 5}라운드 다트 +1` },
   heart: { name: '불굴', icon: 'ward', cost: [8], desc: (l) => `목숨 +${l}` },
   relic: { name: '유산', icon: 'grail', cost: [10], desc: (l) => `무작위 유물 ${l}개로 시작` },
 };
-export const SOULS = { elite: 1, boss: 3 };
+export const SOULS = { elite: 2, boss: 3 };
 
 export const RULES = {
-  hearts: 3, darts: { unit: 3, trap: 2 }, x2: 0.1, x3: 0.05, up: 0.1,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
-  tiles: 3, trapTile: 0.3, setTile: 0.45, luckCap: 0.5, enrageAt: 60,                      // trapTile = 제시되는 타일이 함정일 확률, setTile = 유닛 타일에 세트가 붙을 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
-  gold: { fight: 12, elite: 22, boss: 45, round: 0.4 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
+  hearts: 3, darts: 3, x2: 0.1, x3: 0.05, up: 0.2,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
+  tiles: 3, setTile: 0.6, luckCap: 0.5, enrageAt: 60,                      // setTile = 타일에 세트가 붙을 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
+  gold: { fight: 24, elite: 44, boss: 90, round: 1.6 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율
-  edit: { drop: 50, copy: 100 }, cells: [5, 15],                            // 상점에서 다트판의 칸을 지우는 값과 복사하는 값, 한 판에 남길 수 있는 칸 수의 범위
+  edit: { drop: 50, copy: 100 }, cells: [5, 15],                            // 상점에서 다트판의 칸을 지우는 값과 복사하는 값, 판에 남길 수 있는 칸 수의 범위
   legends: 3,                                                               // 한 도전에 가질 수 있는 전설 유물
-  trap: { uses: 3, wait: 1.5, touch: 21, lure: 6, near: 50 },                                  // 함정을 쓸 수 있는 횟수, 다시 준비되는 시간, 밟히는 거리, 도적이 적을 유인하며 기다리는 시간과 적이 이만큼 다가오면 뛰는 거리
+  trap: { uses: 3, boss: 0.3, wait: 1.5, touch: 21, lure: 6, near: 50 },                                  // 함정이 터지는 횟수, 보스가 받는 피해 비율, 다시 준비되는 시간, 밟히는 거리, 도적이 적을 유인하며 기다리는 시간과 적이 이만큼 다가오면 뛰는 거리
 };

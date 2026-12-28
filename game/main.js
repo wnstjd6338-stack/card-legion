@@ -33,7 +33,7 @@ function setAct(app, i) {
 }
 function newRun() { G.run = R.createRun(Number(Q.get('seed')) || (Date.now() & 0x7fffffff), save.traits); G.gained = 0; enterRun(); }
 /** 도전으로 들어간다. 싸우다 나간 전투는 배치부터 다시 */
-function enterRun() { const r = G.run; if (r.phase === 'wave') r.phase = 'place'; r.rerolls ??= 1; R.unify(r); for (const o of [...r.units, ...r.traps]) R.place(r, o, o.x, o.y); G.paused = false; S.drag.it = null; G.fx = createFx(); reset(); G.battle = null; G.view = 'run'; sound.play('pick'); persist(); }
+function enterRun() { const r = G.run; if (r.phase === 'wave') r.phase = 'place'; for (const o of [...r.units, ...r.traps]) R.place(r, o, o.x, o.y); G.paused = false; S.drag.it = null; G.fx = createFx(); reset(); G.battle = null; G.view = 'run'; sound.play('pick'); persist(); }
 function toLobby() { persist(); G.battle = null; G.view = 'title'; if (G.run && ended()) G.run = null; sound.play('pick'); }
 function startWave() { const r = G.run, enc = R.startWave(r); if (!enc) return; S.drag.it = null; G.fx = createFx(); G.battle = createBattle(r, r.seed + R.roundOf(r) * 31 + r.tries * 7, enc); G.call = 1.6; sound.play(enc.type === 'boss' ? 'boom' : 'bell'); persist(); }
 function settle() {
@@ -44,14 +44,14 @@ function settle() {
 function cheer(title, color, lines) { D.hand = { title, color, lines, t: 0 }; ['boom', 'up1', 'up2', 'up3', 'win'].forEach((s, i) => setTimeout(() => sound.play(s), i * 90)); }
 function legendAct(o) { const r = G.run, id = r.legends[o]; if (!R.takeLegend(r, o === 'skip' ? null : o)) return; if (id) cheer(RELICS[id].name, '#ff6088', [RELICS[id].desc]); else sound.play('pick'); persist(); }
 function tileAct(o) {
-  const r = G.run; if (o === 'reroll') { if (R.reroll(r)) sound.play('leap'); return persist(); } if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], was = r.boards[tile.t][o[1]], what = R.putTile(r, ...o), kind = R.infoOf(tile).name; if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `모든 ${kind}의 능력치 +10%!` : what === 'rise' ? `모든 ${kind}의 등급이 올랐습니다!` : `${R.infoOf(was).name} 칸이 ${kind} 칸으로 바뀌었습니다`); }
+  const r = G.run; if (o === 'reroll') { if (R.reroll(r)) sound.play('leap'); return persist(); } if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], was = r.board[o[1]], what = R.putTile(r, ...o), kind = R.infoOf(tile).name; if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `모든 ${kind}의 능력치 +20%!` : what === 'rise' ? `모든 ${kind}의 등급이 올랐습니다!` : `${R.infoOf(was).name} 칸이 ${kind} 칸으로 바뀌었습니다`); }
   save.guide = false; if (r.phase === 'shop') { S.shelf.at = null; sound.play('bell'); } reset(); persist();
 }
 function shopAct(o) { const r = G.run; if (o === 'leave') { R.leaveShop(r); reset(); sound.play('pick'); } else if (o === 'restock') { if (R.restock(r)) sound.play('leap'); } else if (o === 'drop' || o === 'copy') { D.cut = { how: o, at: -1 }; sound.play('pick'); } else if (R.buy(r, o)) sound.play('heal'); persist(); }
 /** 상점에서 고른 칸을 지우거나 복사한다 */
 function cutAct(o) {
-  const r = G.run, { how } = D.cut; if (o === 'back') { D.cut = null; sound.play('pick'); return; } const c = r.boards[o[0]][o[1]]; if (!R.editCell(r, how, ...o)) return;
-  D.cut = null; sound.play(how === 'drop' ? 'hit' : 'heal'); say(`${R.nameOf(c)} 칸을 ${how === 'drop' ? '지웠습니다' : '복사했습니다'}. 이제 ${r.boards[o[0]].length}칸입니다`); persist();
+  const r = G.run, { how } = D.cut; if (o === 'back') { D.cut = null; sound.play('pick'); return; } const c = r.board[o]; if (!R.editCell(r, how, o)) return;
+  D.cut = null; sound.play(how === 'drop' ? 'hit' : 'heal'); say(`${R.nameOf(c)} 칸을 ${how === 'drop' ? '지웠습니다' : '복사했습니다'}. 이제 ${r.board.length}칸입니다`); persist();
 }
 
 function onKey(k) {
@@ -201,7 +201,7 @@ function drawRun() {
   if (throwing()) { if (S.drawDarts(r, G.t)) { sound.play('leap'); persist(); } } else if (r.phase === 'place') { const held = S.drag.it; o = S.drawPlace(r, G.t); if (o) startWave(); else if (held && !S.drag.it) { sound.play('pick'); persist(); } }
   else if (r.phase === 'legend') { o = S.drawLegend(r, G.t); if (o !== null) legendAct(o); }
   else if (r.phase === 'tile') { o = S.drawTiles(r, G.t); if (o) tileAct(o); }
-  else if (r.phase === 'shop' && D.cut) { o = S.drawCut(r, G.t); if (o) cutAct(o); }
+  else if (r.phase === 'shop' && D.cut) { o = S.drawCut(r, G.t); if (o !== null) cutAct(o); }
   else if (r.phase === 'shop') { o = S.drawShop(r, G.t); if (o !== null) shopAct(o); }
   else if (G.battle) S.drawMeter(G.battle);
   if (topBar()) return;

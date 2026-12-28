@@ -1,5 +1,5 @@
 // 도는 다트판: 그리기, 던지기, 날아가 꽂히는 연출. 어디에 꽂힐지는 rules.js가 정하고, 여기서는 보여주기만 한다.
-import { GRADE_COLORS, TRAPS, UNITS, SETS } from './data.js';
+import { GRADE_COLORS, UNITS, SETS } from './data.js';
 import { cellAt, chainOf, chanceOf, ringsOf, throwDart } from './rules.js';
 import { portrait } from './art.js';
 import * as ui from './ui.js';
@@ -11,11 +11,11 @@ const X2 = '#f0b838', X3 = '#e04a50';                                           
 const TAU = Math.PI * 2, N = R * 2 + 1, disc = document.createElement('canvas'); disc.width = disc.height = N; const dx = disc.getContext('2d'), img = dx.createImageData(N, N), px = new Uint32Array(img.data.buffer);
 let slices = 10;                                                                    // 지금 그리는 판의 칸 수. 상점에서 바뀐다
 const abgr = (hex) => { const n = parseInt(hex.slice(1), 16); return ((255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | (n >> 16)) >>> 0; };
-/** view = 보고 있는 판, fly = 날아가는 다트들 (먼저 꽂힐 것부터), flash = 방금 꽂힌 다트들 { hits, t, board }, hold = 마지막 다트를 보여주는 남은 시간, turn = 다음 판으로 넘어가기까지.
+/** fly = 날아가는 다트들 (먼저 꽂힐 것부터), flash = 방금 꽂힌 다트들 { hits, t }, hold = 마지막 다트를 보여주는 남은 시간.
  *  rot = 판이 돌아간 바퀴 수, v = 도는 빠르기(0..1), stop = 다트가 꽂혀 멈춰 있는 남은 시간. 제 빠르기로 돌 때만 던질 수 있다. cut = 상점에서 칸을 고르는 중 { how, at }.
  *  hand = 크게 알리는 중인 족보나 전설 유물 { title, color, lines, t }. 그동안은 던질 수 없다 */
 export const D = {};
-export const reset = () => Object.assign(D, { view: 'unit', fly: null, flash: null, hold: 0, turn: 0, cut: null, hand: null, rot: Math.random(), v: 1, stop: 0 });
+export const reset = () => Object.assign(D, { fly: null, flash: null, hold: 0, cut: null, hand: null, rot: Math.random(), v: 1, stop: 0 });
 reset();
 
 // 돌 때마다 다시 칠하므로 점마다 달라지지 않는 값은 미리 구해 둔다. ZONE: 그 점의 부위, ANG: 각도(바퀴), EDGE: 칸 경계선으로 칠할 폭(바퀴)
@@ -36,7 +36,7 @@ let key = '';
 /** 판의 바탕. 같은 판이 같은 만큼 돌아 있으면 다시 칠하지 않는다. 바깥 테두리의 색은 칸의 등급이다 */
 function paint(cells, turn) {
   const k = cells.map((c) => c.id + c.g + (c.set ?? '')).join() + turn + sizes; if (k === key) return; key = k; const off = 1 - (turn % 1), n = cells.length;
-  const T = cells.map((c, i) => { const b = tone((c.t === 'unit' ? UNITS : TRAPS)[c.id].color, i % 2 ? -0.22 : 0.12), z = { rim: GRADE_COLORS[c.g], lip: tone(GRADE_COLORS[c.g], -0.4), two: tone(X2, i % 2 ? -0.2 : 0.1), three: tone(X3, i % 2 ? -0.2 : 0.1), deep: c.set ? tone(SETS[c.set].color, -0.62) : tone(b, -0.18), body: b }; return NAMES.map((n) => abgr(z[n])); });
+  const T = cells.map((c, i) => { const b = tone(UNITS[c.id].color, i % 2 ? -0.22 : 0.12), z = { rim: GRADE_COLORS[c.g], lip: tone(GRADE_COLORS[c.g], -0.4), two: tone(X2, i % 2 ? -0.2 : 0.1), three: tone(X3, i % 2 ? -0.2 : 0.1), deep: c.set ? tone(SETS[c.set].color, -0.62) : tone(b, -0.18), body: b }; return NAMES.map((n) => abgr(z[n])); });
   for (let i = 0; i < N * N; i++) { const z = ZONE[i]; if (z < 5) { px[i] = FLAT[z]; continue; } const at = (ANG[i] + off) * n + 0.5, w = Math.floor(at), e = at - w, line = EDGE[i] * n; px[i] = e < line || 1 - e < line ? (z < 7 ? INK : WIRE) : T[w % n][z - 5]; }
   dx.putImageData(img, 0, 0);
 }
@@ -58,15 +58,15 @@ export function drawBoard(run, cells, t, glow = {}, darts = [], turn = 0) {
   cells.forEach((c, i) => { if (c.set) frame(cells, i, turn, P * ringsOf(run).two - 3); });
   for (const [i, col] of Object.entries(glow)) { wedge(Number(i), turn); ctx.fillStyle = col; ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 6); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
   cells.forEach((c, i) => {
-    const [x, y] = mid(i, 0.72, turn).map(Math.round); if (c.t === 'unit') portrait(ctx, c.job ?? c.id, c.g, x - 1, y + 15, 1, { size: 0.75 }); else { rect(x - 16, y - 19, 32, 32, C.ink); rect(x - 15, y - 18, 30, 30, tone(TRAPS[c.id].color, -0.3)); ui.icon(c.id, x - 14, y - 17, 2); }
+    const [x, y] = mid(i, 0.72, turn).map(Math.round); portrait(ctx, c.job ?? c.id, c.g, x - 1, y + 15, 1, { size: 0.75 });
     pips(c.g, x, y + 17); if (c.up) { const s = `+${c.up}`, w = ui.wide(s, 11); rect(x + 15 - w / 2, y - 20, w, 12, C.ink); text(s, x + 15, y - 19, { size: 11, align: 'center', color: C.good }); }
   });
   const base = chanceOf(run), y = ui.touch ? 61 : 59; [['x2', X2, CX - 68], ['x3', X3, CX + 4]].forEach(([n, col, x]) => { rect(x, y, 64, 15, C.ink); rect(x + 4, y + 4, 7, 7, col); text(`${n}  ${Math.round(base[n] * 100)}%`, x + 15, y + 2, { color: tone(col, 0.35) }); });
   const c = Math.cos(turn * TAU), s = Math.sin(turn * TAU), at = (d) => [CX + (d.x * c - d.y * s) * P, CY + (d.x * s + d.y * c) * P]; for (const d of darts) stick(...at(d));
-  if (D.flash?.board === cells[0].t) for (const d of D.flash.hits) for (const { cell } of d.also) {                       // 연쇄: 꽂힌 자리에서 옆 칸으로 번개가 튄다
+  for (const d of D.flash?.hits ?? []) for (const { cell } of d.also) {                       // 연쇄: 꽂힌 자리에서 옆 칸으로 번개가 튄다
     const [a, b] = at(d), [e, f] = mid(cell, 0.72, turn); for (const [w, col] of [[6, '#1c3c90'], [3, '#78b8ff'], [1, '#ffffff']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a, b); for (let k = 1; k < 7; k++) { const j = Math.sin(k * 5.3 + Math.floor(t * 18) * 2.1) * 7; ctx.lineTo(a + ((e - a) * k) / 7 + j, b + ((f - b) * k) / 7 - j); } ctx.lineTo(e, f); ctx.stroke(); }
   }
-  if (D.flash?.board === cells[0].t) for (const d of D.flash.hits) if (d.n > 1) { const [a, b0] = at(d), b = Math.round(b0 - 22 - Math.min(1, D.flash.t * 4) * 6), col = d.n > 3 ? '#9444d4' : d.n > 2 ? X3 : X2; rect(a - 15, b - 1, 30, 18, C.ink); rect(a - 14, b, 28, 16, col); text(`x${d.n}`, a, b + 2, { align: 'center', size: 14, bold: true, color: '#ffffff' }); }
+  for (const d of D.flash?.hits ?? []) if (d.n > 1) { const [a, b0] = at(d), b = Math.round(b0 - 22 - Math.min(1, D.flash.t * 4) * 6), col = d.n > 3 ? '#9444d4' : d.n > 2 ? X3 : X2; rect(a - 15, b - 1, 30, 18, C.ink); rect(a - 14, b, 28, 16, col); text(`x${d.n}`, a, b + 2, { align: 'center', size: 14, bold: true, color: '#ffffff' }); }
 }
 /** 꽂힌 다트. 끝이 (x, y)다 */
 function stick(x, y, s = 1) {
@@ -76,17 +76,17 @@ function stick(x, y, s = 1) {
 /** 판 위의 자리(반지름 1). 판 밖이면 null */
 export function spotOf() { const x = (ptr.x - CX) / P, y = (ptr.y - CY) / P; return Math.hypot(x, y) <= 1.06 ? [x, y] : null; }
 /** 마우스나 손가락 아래의 칸 (멈춘 판에서) */
-export const cellUnder = (run) => { const s = spotOf(); return s ? cellAt(run, D.view, ...s) : -1; };
+export const cellUnder = (run) => { const s = spotOf(); return s ? cellAt(run, ...s) : -1; };
 
 /** 던질 수 있나: 판이 제 빠르기로 돌고, 날아가는 다트가 없을 때 */
-export const ready = (run) => run.phase === 'dart' && run.left[D.view] > 0 && !D.fly && !D.hand && D.v === 1;
-/** 보고 있는 판에 다트를 던진다. all = 남은 다트를 잇달아 모두 */
-export function toss(run, all) { D.flash = null; D.fly = []; do { const i = D.fly.length, turn = D.rot + SPIN * (FLIGHT + i * GAP); D.fly.push({ ...throwDart(run, D.view, turn), turn, u: (-i * GAP) / FLIGHT }); } while (all && run.left[D.view]); }
+export const ready = (run) => run.phase === 'dart' && run.left > 0 && !D.fly && !D.hand && D.v === 1;
+/** 다트를 던진다. all = 남은 다트를 잇달아 모두 */
+export function toss(run, all) { D.flash = null; D.fly = []; do { const i = D.fly.length, turn = D.rot + SPIN * (FLIGHT + i * GAP); D.fly.push({ ...throwDart(run, turn), turn, u: (-i * GAP) / FLIGHT }); } while (all && run.left); }
 /** 판을 돌리고 다트를 날린다. 꽂히면 판이 잠깐 멈췄다 다시 돈다. 방금 꽂힌 다트들을 돌려준다 */
 export function fly(run, dt) {
   if (D.stop > 0) D.stop -= dt; else { D.v = Math.min(1, D.v + dt * 3); D.rot = (D.rot + SPIN * D.v * dt) % 1; }
-  if (D.flash && (D.flash.t += dt) > 0.8) D.flash = null; if (D.hold > 0) D.hold -= dt; if (D.turn > 0 && (D.turn -= dt) <= 0 && run.phase === 'dart') D.view = run.left.unit ? 'unit' : 'trap'; if (!D.fly) return [];
-  for (const f of D.fly) f.u += dt / FLIGHT; const hits = D.fly.filter((f) => f.u >= 1), rest = D.fly.filter((f) => f.u < 1); if (!hits.length) return hits; D.fly = rest.length ? rest : null; D.flash = { hits: [...(D.flash?.hits ?? []), ...hits], t: 0, board: D.view };
-  if (!D.fly) { Object.assign(D, { rot: hits.at(-1).turn % 1, v: 0, stop: 0.6 }); if (run.phase === 'place') D.hold = D.stop = 1.3; else if (!run.left[D.view]) D.turn = 0.8; } return hits;
+  if (D.flash && (D.flash.t += dt) > 0.8) D.flash = null; if (D.hold > 0) D.hold -= dt; if (!D.fly) return [];
+  for (const f of D.fly) f.u += dt / FLIGHT; const hits = D.fly.filter((f) => f.u >= 1), rest = D.fly.filter((f) => f.u < 1); if (!hits.length) return hits; D.fly = rest.length ? rest : null; D.flash = { hits: [...(D.flash?.hits ?? []), ...hits], t: 0 };
+  if (!D.fly) { Object.assign(D, { rot: hits.at(-1).turn % 1, v: 0, stop: 0.6 }); if (run.phase === 'place') D.hold = D.stop = 1.3; } return hits;
 }
 export function drawFly() { for (const f of D.fly ?? []) if (f.u > 0) { const u = f.u, k = 1 - (1 - u) ** 2; stick(320 + (CX + f.sx * P - 320) * k, 372 + (CY + f.sy * P - 372) * k - Math.sin(u * Math.PI) * 30, 2.4 - 1.4 * k); } }
