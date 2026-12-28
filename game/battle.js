@@ -1,13 +1,13 @@
 // 자동 전투. 적은 오른쪽에 진을 치고 있다가 달려들고, 아군은 놓인 자리에서 싸운다. 적이 함정을 밟으면 터진다.
 // 같은 배치·적·시드면 항상 같은 결과. 화면은 units, shots, traps를 읽고 events를 받아 그린다.
 import { ENEMIES, RULES, TRAPS } from './data.js';
-import { rngFrom, statsOf, encounter, trapValue, count, FIELD } from './rules.js';
+import { rngFrom, statsOf, encounter, trapValue, count, spiritsOf, FIELD } from './rules.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3);
 export function createBattle(run, seed, S = encounter(run)) {
-  const rng = rngFrom(seed), B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, boss: null, kills: 0, gold: 0, total: S.foes.length, jobs: new Set(), dmg: new Map(),        // dmg = 유닛과 함정(run의 것)마다 준 피해
+  const rng = rngFrom(seed), B = { t: 0, units: [], shots: [], zones: [], events: [], over: null, boss: null, kills: 0, gold: 0, total: S.foes.length, jobs: new Set(), dmg: new Map(), spirits: spiritsOf(run), pulse: 0.5,        // dmg = 유닛과 함정(run의 것)마다 준 피해
     traps: run.traps.map((t) => ({ kind: 'trap', src: t, st: {}, side: 0, x: t.x, y: t.y, r: TRAPS[t.id].r, v: trapValue(t), uses: RULES.trap.uses, cd: 0, hot: 0 })) };
-  let id = 0;
+  let id = 0; const { light, dark } = B.spirits;
   const emit = (type, o) => { if (B.events.length < 400) B.events.push({ type, ...o }); }, alive = (side) => B.units.filter((u) => u.side === side && !u.dead);
 
   function add(side, kind, st, x, y) {
@@ -25,11 +25,11 @@ export function createBattle(run, seed, S = encounter(run)) {
   // ---- 피해와 치유 ----------------------------------------------------------------------------------------------------
   /** 딜미터기에 적는다. 분신이 준 피해는 주인의 것 */
   const credit = (from, v) => { const s = from?.src ?? from?.owner; if (s && v > 0) B.dmg.set(s, (B.dmg.get(s) ?? 0) + v); };
-  /** 버퍼와 발키리의 응원 (큰 쪽만). 분신도 받는다 */
-  const might = (u) => (u.side ? 1 : B.jobs.has('valkyrie') ? 1.5 : B.jobs.has('buffer') ? 1.3 : 1);
+  /** 버퍼와 발키리의 응원 (큰 쪽만), 그리고 빛의 정령. 분신도 받는다 */
+  const might = (u) => (u.side ? 1 : (B.jobs.has('valkyrie') ? 1.5 : B.jobs.has('buffer') ? 1.3 : 1) * (1 + light));
   function heal(u, v) { if (!u.side && B.jobs.has('priest')) v *= 1.3; if (!u.dead && u.hp < u.max) u.hp = Math.min(u.max, u.hp + v); }
   function hurt(u, dmg, from, o = {}) {
-    if (u.dead || dmg <= 0) return; const d = dmg * (1 - u.st.armor) * (u.vulnT > 0 ? 1 + u.vuln : 1), w = Math.min(u.ward, d);
+    if (u.dead || dmg <= 0) return; const d = dmg * (1 - u.st.armor) * (u.vulnT > 0 ? 1 + u.vuln : 1) * (u.side ? 1 + dark : 1 - dark), w = Math.min(u.ward, d);
     if (u.side) credit(from, Math.min(d, u.hp)); u.ward -= w; u.hp -= d - w; if (B.t - u.flashAt > 0.3) { u.flash = 0.07; u.flashAt = B.t; } emit('hurt', { x: u.x, y: u.y, v: Math.round(d), side: u.side, crit: !!o.crit, big: !!u.st.boss });
     if (u.st.reflect && from && !from.dead && !o.reflected) { hurt(from, (d * u.st.reflect + u.st.atk * 0.6) * might(u), u, { reflected: true }); emit('slash', { x: from.x, y: from.y }); }
     if (u.hp <= 0) return die(u, from); if (u.st.job === 'shadow' && !u.st.clone && !u.hid && u.hp < u.max * 0.5) { u.hid = true; u.hide = 4; u.cd = 0.4; u.swing = -1; split(u, [[-8, 10], [8, -10]], 0.5, 12); }
@@ -66,9 +66,9 @@ export function createBattle(run, seed, S = encounter(run)) {
 
   // ---- 공격 ---------------------------------------------------------------------------------------------------------
   function nearest(u, list) { let best = null, bd = 1e9; for (const v of list) { const d = dist(u, v); if (d < bd) { bd = d; best = v; } } return best; }
-  /** 누구를 노리나: 적은 도발하는 파수꾼을 먼저, 저격수는 가장 튼튼한 적을, 나머지는 가까운 적을 */
+  /** 누구를 노리나: 적은 도발하는 파수꾼과 용기사를 먼저, 저격수는 가장 튼튼한 적을, 나머지는 가까운 적을 */
   function aim(u, foes) {
-    if (u.side && B.jobs.has('shielder')) { const t = nearest(u, foes.filter((f) => f.st.job === 'shielder' && dist(f, u) < 150)); if (t) return t; }
+    const taunts = (j) => j === 'shielder' || j === 'dragon'; if (u.side && [...B.jobs].some(taunts)) { const t = nearest(u, foes.filter((f) => taunts(f.st.job) && dist(f, u) < 150)); if (t) return t; }
     return u.st.job === 'sniper' ? foes.reduce((a, b) => (b.hp > a.hp ? b : a), foes[0]) : nearest(u, foes);
   }
   function shoot(u, v, look, dmg, o = {}) {
@@ -83,6 +83,7 @@ export function createBattle(run, seed, S = encounter(run)) {
     const st = u.st, special = !u.side && st.g >= 2 && u.hits % 4 === 0, third = u.hits % 3 === 0, crit = u.sure || (st.crit && rng() < st.crit), dmg = st.atk * (crit ? 2 : 1) * rage(u) * might(u) * (u.weakT > 0 ? 1 - u.weak : 1); u.sure = false;
     switch (st.job ?? u.role) {
       case 'sniper': shoot(u, v, 'bolt', dmg, { sp: 760, crit }); break;
+      case 'divine': shoot(u, v, 'ray', dmg, { pierce: 2, sp: 620, crit }); if (u.hits % 4 === 0) { emit('cheer', { x: u.x, y: u.y }); alive(1).forEach((f, i) => shoot(u, f, 'ray', dmg * 0.6, { at: [f.x - 60, f.y - 240], sp: 620, delay: 0.1 + (i % 8) * 0.05 })); } break;
       case 'cannon': shoot(u, v, 'shell', dmg, { splash: st.splash, sp: 230 }); break;
       case 'ninja': shoot(u, v, 'shuriken', dmg, { pierce: 1, sp: 380, crit }); break;
       case 'volcano': shoot(u, v, 'meteor', dmg, { at: [v.x - 70, v.y - 250], sp: 420, splash: st.splash, burn: true }); break;
@@ -111,11 +112,12 @@ export function createBattle(run, seed, S = encounter(run)) {
   }
   /** 저절로 쓰는 직업 기술 */
   function skill(u, dt, foes, friends) {
-    const j = u.st.job; if (u.st.clone || !['shielder', 'buffer', 'valkyrie', 'master', 'plague', 'frost'].includes(j) || (u.skillCd -= dt) > 0) return; const near = foes;
+    const j = u.st.job; if (u.st.clone || !['shielder', 'buffer', 'valkyrie', 'master', 'plague', 'frost', 'dragon'].includes(j) || (u.skillCd -= dt) > 0) return; const near = foes;
     if (j === 'shielder') { u.skillCd = 6; for (const a of friends) if (!a.dead) a.ward = Math.max(a.ward, u.max * u.st.guard); emit('guard', { x: u.x, y: u.y }); }
     else if (j === 'buffer') { u.skillCd = 4; emit('cheer', { x: u.x, y: u.y }); }
     else if (j === 'valkyrie') { u.skillCd = 4; emit('cheer', { x: u.x, y: u.y, r: 170 }); for (const a of friends) heal(a, u.st.atk * u.st.mend); }
     else if (!near.length) return;
+    else if (j === 'dragon') { const v = nearest(u, near); if (dist(u, v) > 120) return; u.skillCd = 6; const d = Math.sign(v.x - u.x) || 1; for (const k of [36, 78, 120]) emit('blast', { x: u.x + d * k, y: u.y, r: 34, look: 'fire' }); for (const f of near) if ((f.x - u.x) * d > -12 && (f.x - u.x) * d < 150 && Math.abs(f.y - u.y) < 46) { hurt(f, u.st.atk * 1.4 * might(u), u); burn(f, u.st.atk * 0.4 * might(u), u); } }
     else if (j === 'master') { u.skillCd = 7; split(u, [[-14, 3], [14, 3], [0, -12]], 0.35, 6); }
     else { const ice = j === 'frost'; u.skillCd = ice ? 9 : 7; emit('storm', { x: 420, y: 254, look: ice ? 'ice' : 'hex' }); for (const f of near) { afflict(f, ice ? { freeze: 1.5 } : { weak: u.st.hexed, poison: u.st.atk * 0.4 * might(u) }, u); emit('curse', { x: f.x, y: f.y, r: 16, id: ice ? 'ice' : 'poison' }); } }
   }
@@ -126,7 +128,7 @@ export function createBattle(run, seed, S = encounter(run)) {
     if (u.burn > 0) { u.burn -= dt; credit(u.burnBy, Math.min(u.hp, u.burnDps * dt)); u.hp -= u.burnDps * dt; } else u.burnDps = 0; if (u.poison > 0) { u.poison -= dt; credit(u.poisonBy, Math.min(u.hp, u.poisonDps * dt)); u.hp -= u.poisonDps * dt; } if (u.hp <= 0) return die(u, u.burn > 0 ? u.burnBy : u.poisonBy);
     if (u.weakT > 0 && (u.weakT -= dt) <= 0) u.weak = 0; if (u.vulnT > 0 && (u.vulnT -= dt) <= 0) u.vuln = 0; if (u.frozen > 0) u.frozen -= dt;
     if (u.stun > 0) { u.stun -= dt; u.swing = -1; return; }
-    const slow = u.slow > 0 ? 0.4 : 1, rate = st.as * slow; if (u.slow > 0) u.slow -= dt;
+    const slow = u.slow > 0 ? 0.4 : 1, rate = st.as * slow * (u.side ? 1 : 1 + light); if (u.slow > 0) u.slow -= dt;
     if (!u.target || u.target.dead || u.target.hide > 0 || (u.swing < 0 && rng() < 0.03 && (u.kind !== 'assassin' || st.range > 60))) u.target = aim(u, foes);
     if (!u.target) { u.swing = -1; return; }
     if (u.leap) {                                                               // 도적: 전투가 시작되면 한 번만, 가장 뒤의 적 등 뒤로 순간이동한다
@@ -168,6 +170,7 @@ export function createBattle(run, seed, S = encounter(run)) {
     B.events.length = 0; if (B.over) B.over.t += dt; B.t += dt;
     const a = alive(0), e = alive(1); B.jobs = new Set(a.map((u) => u.st.job)); if (!B.over) { if (!a.length) B.over = { win: false, t: 0 }; else if (!e.length) B.over = { win: true, t: 0 }; }
     if (!B.over) {
+      if (light && (B.pulse -= dt) <= 0) { B.pulse = 4; emit('spirit', { id: 'light', at: a.map((u) => [u.x, u.y]) }); if (dark) emit('spirit', { id: 'dark', at: e.map((u) => [u.x, u.y]) }); }
       for (const z of B.traps) trigger(z, dt, e); for (const u of a) if (!u.dead) think(u, dt, e.filter((x) => !x.dead), a);
       for (const u of e) if (!u.dead) { const f = alive(0).filter((x) => !(x.hide > 0)); if (f.length) think(u, dt, f, e); else u.moving = false; }
       for (const z of B.zones) if ((z.t -= dt) <= 0) blast(z.x, z.y, z.r, z.dmg, 0, null, 'meteor'); B.zones = B.zones.filter((z) => z.t > 0);

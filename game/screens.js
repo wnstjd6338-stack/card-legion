@@ -1,5 +1,5 @@
 // 전투 밖의 화면: 다트 던지기, 배치, 타일 고르기, 상점. 그리고 위쪽의 유물 줄과 딜미터기.
-import { ROWS, NODES, RULES, RELICS, UNITS, JOBS, TRAPS, GRADES, starsOf, GRADE_COLORS, ENEMIES } from './data.js';
+import { ROWS, NODES, RULES, RELICS, UNITS, JOBS, TRAPS, GRADES, starsOf, GRADE_COLORS, ENEMIES, SETS, SET_IDS } from './data.js';
 import * as R from './rules.js';
 import { D, CX, CY, drawBoard, drawFly, ready, toss, spotOf, cellUnder, pips } from './darts.js';
 import { portrait } from './art.js';
@@ -27,19 +27,27 @@ export function drawRounds(run, x, y) {
 }
 
 // ---- 함께 쓰는 조각 ----------------------------------------------------------------------------------------------------
-/** 타일 설명 칸. was = 지금 그 칸에 있는 타일 (있으면 달라지는 능력치를 보여준다) */
-function info(run, c, x, y, w, was) {
-  text(R.titleOf(c), x, y, { color: colorOf(c) }); const l = ui.wrap(R.descOf(c), w, 11).slice(0, 3); l.forEach((s, i) => text(s, x, y + 16 + i * 12, { size: 11 }));
+/** 타일 설명 칸. was = 지금 그 칸에 있는 타일 (있으면 달라지는 능력치를 보여준다), board = 세트를 셀 유닛 판 */
+function info(run, c, x, y, w, was, board = run.boards.unit) {
+  text(R.titleOf(c), x, y, { color: colorOf(c) }); const l = ui.wrap(R.descOf(c), w, 11).slice(0, c.set ? 2 : 3); l.forEach((s, i) => text(s, x, y + 16 + i * 12, { size: 11 }));
+  if (c.set) { const T = SETS[c.set], n = R.setCount(board, c.set); let a = x + text(`${T.name} 세트 ${n}장`, x, y + 40, { size: 11, color: T.color }) + 8; T.tier.forEach((s, i) => { a += text(`${i ? 4 : 2}장: ${s}`, a, y + 40, { size: 11, color: n >= (i ? 4 : 2) ? C.good : C.dim }) + 8; }); }
   if (c.t === 'unit') ui.bars(R.statsOf(run, c), was ? R.statsOf(run, was) : null, x, y + 54, w);
 }
 function card(run, c, x, y, w, h, on) {
-  const over = ui.inside(x, y, w, h), yy = y - (on ? 3 : 0); panel(x, yy, w, h, { fill: on ? '#4a3a68' : over ? '#3c3054' : C.panel2, edge: colorOf(c), alpha: 1, glow: on }); text(c.t === 'unit' ? '유닛' : '함정', x + 7, yy + 6, { size: 11, color: c.t === 'unit' ? C.blue : '#e0a860' }); text(GRADES[c.g], x + w - 7, yy + 6, { size: 11, align: 'right', color: colorOf(c) });
-  ui.well(x + 6, yy + 20, w - 12, 50, colorOf(c)); ui.thumb(c, x + 6, yy + 20, w - 12, 49); text(R.nameOf(c), x + w / 2, yy + 75, { align: 'center', color: colorOf(c), size: ui.wide(R.nameOf(c)) > w - 8 ? 11 : 12 }); pips(c.g, x + w / 2, yy + 90);   if (over) ui.point();
+  const over = ui.inside(x, y, w, h), yy = y - (on ? 3 : 0); panel(x, yy, w, h, { fill: on ? '#4a3a68' : over ? '#3c3054' : C.panel2, edge: c.set ? SETS[c.set].color : colorOf(c), alpha: 1, glow: on }); text(c.set ? `${SETS[c.set].name}${w > 100 ? ' 세트' : ''}` : c.t === 'unit' ? '유닛' : '함정', x + 7, yy + 6, { size: 11, color: c.set ? SETS[c.set].color : c.t === 'unit' ? C.blue : '#e0a860' }); text(GRADES[c.g], x + w - 7, yy + 6, { size: 11, align: 'right', color: colorOf(c) });
+  ui.well(x + 6, yy + 20, w - 12, 50, colorOf(c)); if (c.set) { ctx.globalAlpha *= 0.5; ui.motifRect(c.set, SETS[c.set].color, x + 7, yy + 21, w - 14, 48); ctx.globalAlpha *= 2; } ui.thumb(c, x + 6, yy + 20, w - 12, 49); if (c.set) { rect(x + 7, yy + 21, 18, 18, C.ink); ui.icon(c.set, x + 9, yy + 23); } text(R.nameOf(c), x + w / 2, yy + 75, { align: 'center', color: colorOf(c), size: ui.wide(R.nameOf(c)) > w - 8 ? 11 : 12 }); pips(c.g, x + w / 2, yy + 90);   if (over) ui.point();
 }
 /** 고양이. talk = 말풍선 (도움말이 켜진 첫 라운드에만) */
 function cat(x, y, t, talk, w = 250) {
   const joy = D.flash && D.flash.t < 0.7; drawCat(ctx, x, y, { look: [Math.max(-1, Math.min(1, (ptr.x - x) / 60)), ptr.y > y ? 1 : 0], eyes: joy ? 'joy' : t % 4 > 3.85 ? 'shut' : 'open', t }); if (!talk) return;
   const l = ui.wrap(talk, w - 16, 11), h = l.length * 13 + 9, a = x + 54, b = y - h - 1; for (let i = 0; i < 8; i++) rect(a - i, b + h - 16 + (i >> 1), 1, 8 - i, '#fff4dc'); ui.panel(a, b, w, h, { fill: '#fff4dc', edge: '#c89c50', alpha: 1 }); l.forEach((s, i) => text(s, a + 8, b + 6 + i * 13, { size: 11, color: '#3a2820', shadow: null }));
+}
+/** 모은 세트. 다트판의 왼쪽 위에 적는다 */
+function sets(run) {
+  let y = ui.touch ? 62 : 60; for (const id of SET_IDS) {
+    const T = SETS[id], n = R.setCount(run.boards.unit, id), on = n >= 2; if (!n) continue; rect(4, y, 40, 17, C.ink); if (on) { rect(5, y + 1, 38, 15, T.color); rect(6, y + 2, 36, 13, '#2a2238'); } ui.icon(id, 7, y + 2); text(`${Math.min(4, n)}/${n < 2 ? 2 : 4}`, 41, y + 3, { size: 11, align: 'right', color: on ? T.color : C.dim });
+    if (ui.inside(2, y - 1, 44, 19)) { ui.point(true); ui.tip(`${T.name} 세트 ${n}장`, T.desc, 110, y + 20, T.color); } y += 18;
+  }
 }
 /** 유닛 판과 함정 판을 오가는 단추 */
 function tabs(run, y, darts) { [['unit', '유닛 판'], ['trap', '함정 판']].forEach(([k, n], i) => { const on = D.view === k; if (button(darts ? `${n}  다트 ${run.left[k]}` : n, PX + i * 174, y, 170, ui.touch ? 30 : 24, on ? { fill: '#8c4a2c' } : {}) && !D.fly) { D.view = k; D.turn = 0; } }); }
@@ -47,8 +55,8 @@ function tabs(run, y, darts) { [['unit', '유닛 판'], ['trap', '함정 판']].
 // ---- 다트 ----------------------------------------------------------------------------------------------------------
 /** 던졌으면 'throw' */
 export function drawDarts(run, t) {
-  shade(0.5); const y = up(), l = run.boards[D.view], hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity; let out = null; drawBoard(run, l, t, Object.fromEntries(hits.map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot);
-  tabs(run, y, true); if (ready(run) && spotOf()) { ui.point(); if (ptr.click) { toss(run); out = 'throw'; } } drawFly();
+  shade(0.5); const y = up(), l = R.liveBoard(run, D.view), hits = D.flash?.board === D.view ? D.flash.hits : [], soon = D.fly?.[0].uid ?? Infinity; let out = null; drawBoard(run, l, t, Object.fromEntries(hits.map((d) => [d.cell, '#fff4c0'])), run.stuck.filter((d) => d.t === D.view && d.uid < soon), D.rot);
+  sets(run); tabs(run, y, true); if (ready(run) && spotOf()) { ui.point(); if (ptr.click) { toss(run); out = 'throw'; } } drawFly();
   const at = hits.at(-1)?.cell ?? -1, top = y + 36, row = (all, a, name) => { const list = all.filter((it) => it.uid < soon), step = Math.min(30, 270 / Math.max(1, list.length - 1)); text(name, PX + 8, a + 4, { size: 11, color: C.gold }); list.forEach((c, i) => { const x = PX + 40 + Math.round(i * step); ui.well(x, a, 28, 34, colorOf(c)); ui.thumb(c, x + 1, a + 1, 26, 32); if (ui.inside(x, a, i < list.length - 1 ? step : 28, 34)) { ui.point(true); ui.tip(R.titleOf(c), R.descOf(c), x + 14, a - 4, colorOf(c), c.t === 'unit' ? [R.statsOf(run, c), null] : null); } }); };
   panel(PX, top, PW, 86, { alpha: 0.92 }); row(run.units, top + 6, '유닛'); row(run.traps, top + 46, '함정');
   panel(PX, top + 92, PW, 112, { alpha: 0.92 }); if (at >= 0) info(run, l[at], PX + 12, top + 101, PW - 24); else foes(run, PX + 12, top + 101);
@@ -84,13 +92,13 @@ export const T = { at: 0, drag: false };
 /** 카드를 끌어 판의 칸에 놓는다. 놓은 [타일, 칸], 'reroll', 'skip' 또는 null */
 export function drawTiles(run, t) {
   shade(0.6); const l = run.offer, y = up(), w = l.length > 3 ? 84 : 112, spot = (i) => [PX + i * (w + 3.4), y + 18, w, 100]; let out = null; if (ptr.click) l.forEach((_, i) => { if (ui.inside(...spot(i))) { T.at = i; T.drag = true; } });
-  const tile = l[T.at], cells = run.boards[tile.t], at = cellUnder(run), glow = {}; D.view = tile.t; cells.forEach((_, i) => { if (R.effectAt(run, tile, i) !== 'swap') glow[i] = C.good; }); if (at >= 0) glow[at] = '#fff4c0'; drawBoard(run, cells, t, glow);
-  text(run.last.win ? `승리! 금화 +${run.last.gold + run.last.stolen}` : '패배... 목숨을 하나 잃었습니다', PX + 2, y, { color: run.last.win ? C.gold : C.bad }); text(T.drag ? '칸 위에서 놓으면 바뀝니다' : '카드를 끌어 초록 칸에 겹치면 강해집니다', PX + PW - 2, y, { align: 'right', size: 11, color: C.dim });
+  const tile = l[T.at], cells = R.liveBoard(run, tile.t), at = cellUnder(run), glow = {}; D.view = tile.t; cells.forEach((_, i) => { if (R.effectAt(run, tile, i) !== 'swap') glow[i] = C.good; }); if (at >= 0) glow[at] = '#fff4c0'; drawBoard(run, cells, t, glow); sets(run);
+  text(run.last.win ? `승리! 금화 +${run.last.gold + run.last.stolen}` : '패배... 목숨을 하나 잃었습니다', PX + 2, y, { color: run.last.win ? C.gold : C.bad }); const what = at >= 0 && R.effectAt(run, tile, at); text(what ? { up: '같은 타일: 능력치 +10%', rise: '더 좋은 타일로! 강화는 그대로', swap: `${R.nameOf(cells[at])} ${starsOf(cells[at].g)} 칸을 없앤다` }[what] : T.drag ? '칸 위에서 놓으면 바뀝니다' : '카드를 끌어 초록 칸에 겹치면 강해집니다', PX + PW - 2, y, { align: 'right', size: 11, color: !what ? C.dim : what === 'swap' ? '#f0b070' : C.good });
   l.forEach((c, i) => { ctx.globalAlpha = T.drag && i === T.at ? 0.4 : 1; card(run, c, ...spot(i), i === T.at); ctx.globalAlpha = 1; });
   const py = y + 124; panel(PX, py, PW, 118, { alpha: 0.95 });
-  if (at >= 0) { const c = cells[at], what = R.effectAt(run, tile, at), now = what === 'up' ? { ...c, up: c.up + 1 } : { ...tile, up: what === 'rise' ? c.up : 0 }; text({ up: '같은 타일: 능력치 +10%', rise: '더 좋은 타일로! 강화는 그대로 이어진다', swap: `${R.nameOf(c)} ${starsOf(c.g)} 칸을 없애고 바꾼다` }[what], PX + 12, py + 9, { size: 11, color: what === 'swap' ? '#f0b070' : C.good }); info(run, now, PX + 12, py + 23, PW - 24, tile.t === 'unit' ? c : null); } else info(run, tile, PX + 12, py + 12, PW - 24);
+  if (at >= 0) { const c = cells[at], next = run.boards[tile.t].with(at, R.laid(run, tile, at)), now = R.liveOf(next, next[at]); info(run, now, PX + 12, py + 12, PW - 24, tile.t === 'unit' ? c : null, tile.t === 'unit' ? next : undefined); } else info(run, tile, PX + 12, py + 12, PW - 24);
   const b = py + 121, h = ui.touch ? 28 : 25, left = run.rerolls; if (button(`다시 뽑기 (${left})`, PX + PW - 200, b, 112, h, { off: T.drag || !left, fill: '#2c6478' })) out = 'reroll'; if (button('건너뛰기', PX + PW - 82, b, 82, h, { off: T.drag })) out = 'skip';
-  cat(PX + 22, 356, t, save.guide && '마음에 안 들면 다시 뽑을 수도 있어!', 268);
+  cat(PX + 22, 356, t, save.guide && (l.some((c) => c.set) ? '무늬 있는 타일은 세트야. 2장, 4장을 모아 봐!' : '마음에 안 들면 다시 뽑을 수도 있어!'), 268);
   if (T.drag) { ui.point(true); const x = Math.round(ptr.x) - 24, yy = Math.round(ptr.y) - (ui.touch ? 62 : 26); panel(x, yy, 48, 52, { fill: C.panel2, edge: colorOf(tile), alpha: 0.95, glow: true }); ui.thumb(tile, x + 3, yy + 3, 42, 46); if (ptr.up || !ptr.held) { T.drag = false; if (ptr.up && at >= 0) out = [T.at, at]; } }
   if (out) T.at = 0; return out;
 }
@@ -127,7 +135,7 @@ export function drawMeter(B) {
 /** 지우거나 복사할 칸 고르기. [판, 칸]이면 확정, 'back'이면 돌아가기 */
 export function drawCut(run, t) {
   const Q = D.cut, drop = Q.how === 'drop', y = up(), h = ui.touch ? 30 : 26; shade(0.6); tabs(run, y); if (Q.t !== D.view) { Q.t = D.view; Q.at = -1; }
-  const cells = run.boards[D.view], n = cells.length, m = n + (drop ? -1 : 1), over = cellUnder(run), glow = {}, room = R.roomFor(run, Q.how, D.view), pc = (v) => `${Math.round(1000 / v) / 10}%`; if (over >= 0) { ui.point(); glow[over] = '#fff4c0'; if (ptr.click) Q.at = over; } if (Q.at >= 0) glow[Q.at] = drop ? C.bad : C.good; drawBoard(run, cells, t, glow);
+  const cells = R.liveBoard(run, D.view), n = cells.length, m = n + (drop ? -1 : 1), over = cellUnder(run), glow = {}, room = R.roomFor(run, Q.how, D.view), pc = (v) => `${Math.round(1000 / v) / 10}%`; if (over >= 0) { ui.point(); glow[over] = '#fff4c0'; if (ptr.click) Q.at = over; } if (Q.at >= 0) glow[Q.at] = drop ? C.bad : C.good; drawBoard(run, cells, t, glow); sets(run);
   const c = cells[Q.at] ?? cells[over], a = y + 36; panel(PX, a, PW, 160, { alpha: 0.95 }); text(drop ? '지울 칸을 고르세요' : '복사할 칸을 고르세요', PX + 12, a + 9, { color: drop ? '#ff98a0' : C.good });
   text(room ? `${n}칸에서 ${m}칸으로 · 칸마다 나올 확률 ${pc(n)}에서 ${pc(m)}로` : drop ? `한 판에 ${RULES.cells[0]}칸은 남겨야 합니다` : `한 판에 ${RULES.cells[1]}칸까지만 둘 수 있습니다`, PX + 12, a + 27, { size: 11, color: room ? C.dim : C.bad }); if (c) info(run, c, PX + 12, a + 50, PW - 24);
   if (button(`${drop ? '삭제하기' : '복사하기'} (${RULES.edit[Q.how]})`, PX, a + 168, 200, h, { off: !cells[Q.at] || !room, fill: drop ? '#8c2c34' : '#34683c' })) return [D.view, Q.at]; return button('돌아가기', PX + 208, a + 168, PW - 208, h) ? 'back' : null;

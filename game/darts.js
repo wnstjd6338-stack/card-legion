@@ -1,5 +1,5 @@
 // 도는 다트판: 그리기, 던지기, 날아가 꽂히는 연출. 어디에 꽂힐지는 rules.js가 정하고, 여기서는 보여주기만 한다.
-import { GRADE_COLORS, TRAPS, UNITS } from './data.js';
+import { GRADE_COLORS, TRAPS, UNITS, SETS } from './data.js';
 import { cellAt, chanceOf, ringsOf, throwDart } from './rules.js';
 import { portrait } from './art.js';
 import * as ui from './ui.js';
@@ -17,10 +17,10 @@ export const D = {};
 export const reset = () => Object.assign(D, { view: 'unit', fly: null, flash: null, hold: 0, turn: 0, cut: null, rot: Math.random(), v: 1, stop: 0 });
 reset();
 
-// 돌 때마다 다시 칠하므로 점마다 달라지지 않는 값은 미리 구해 둔다. ZONE: 그 점의 부위, ANG: 각도(바퀴), EDGE: 칸 경계선으로 칠할 폭(바퀴)
-const ZONE = new Uint8Array(N * N), ANG = new Float32Array(N * N), EDGE = new Float32Array(N * N), INK = abgr(C.ink), WIRE = abgr('#c8ccd4'), FLAT = [0, INK, WIRE, abgr('#e8eef4'), abgr('#46465e')], NAMES = ['rim', 'lip', 'two', 'deep', 'body', 'three'];
+// 돌 때마다 다시 칠하므로 점마다 달라지지 않는 값은 미리 구해 둔다. ZONE: 그 점의 부위, ANG: 각도(바퀴), EDGE: 칸 경계선으로 칠할 폭(바퀴), RAD: 가운데에서 떨어진 거리
+const ZONE = new Uint8Array(N * N), ANG = new Float32Array(N * N), EDGE = new Float32Array(N * N), RAD = new Float32Array(N * N), INK = abgr(C.ink), WIRE = abgr('#c8ccd4'), FLAT = [0, INK, WIRE, abgr('#e8eef4'), abgr('#46465e')], NAMES = ['rim', 'lip', 'two', 'deep', 'body', 'three'];
 for (let i = 0; i < N * N; i++) {
-  const a = (i % N) - R, b = Math.floor(i / N) - R, q = Math.hypot(a, b); ANG[i] = Math.atan2(a, -b) / TAU + 1; EDGE[i] = (q > P ? 1 : 0.7) / (TAU * Math.max(1, q));
+  const a = (i % N) - R, b = Math.floor(i / N) - R, q = Math.hypot(a, b); RAD[i] = q; ANG[i] = Math.atan2(a, -b) / TAU + 1; EDGE[i] = (q > P ? 1 : 0.7) / (TAU * Math.max(1, q));
 }
 let sizes = '';
 /** 두 배, 세 배 칸은 유물을 얻으면 넓어진다: 넓이가 바뀔 때만 다시 나눈다 */
@@ -34,9 +34,10 @@ function divide({ two, from, to }) {
 let key = '';
 /** 판의 바탕. 같은 판이 같은 만큼 돌아 있으면 다시 칠하지 않는다. 바깥 테두리의 색은 칸의 등급이다 */
 function paint(cells, turn) {
-  const k = cells.map((c) => c.id + c.g).join() + turn + sizes; if (k === key) return; key = k; const off = 1 - (turn % 1), n = cells.length;
+  const k = cells.map((c) => c.id + c.g + (c.set ?? '')).join() + turn + sizes; if (k === key) return; key = k; const off = 1 - (turn % 1), n = cells.length;
   const T = cells.map((c, i) => { const b = tone((c.t === 'unit' ? UNITS : TRAPS)[c.id].color, i % 2 ? -0.22 : 0.12), z = { rim: GRADE_COLORS[c.g], lip: tone(GRADE_COLORS[c.g], -0.4), two: tone(X2, i % 2 ? -0.2 : 0.1), three: tone(X3, i % 2 ? -0.2 : 0.1), deep: tone(b, -0.18), body: b }; return NAMES.map((n) => abgr(z[n])); });
-  for (let i = 0; i < N * N; i++) { const z = ZONE[i]; if (z < 5) { px[i] = FLAT[z]; continue; } const at = (ANG[i] + off) * n + 0.5, w = Math.floor(at), e = at - w, line = EDGE[i] * n; px[i] = e < line || 1 - e < line ? (z < 7 ? INK : WIRE) : T[w % n][z - 5]; }
+  const M = cells.map((c, i) => c.set && [ui.motif[c.set], ...[-0.18, 0].map((k) => abgr(tone(SETS[c.set].color, k)))]);
+  for (let i = 0; i < N * N; i++) { const z = ZONE[i]; if (z < 5) { px[i] = FLAT[z]; continue; } const at = (ANG[i] + off) * n + 0.5, w = Math.floor(at), e = at - w, line = EDGE[i] * n; px[i] = e < line || 1 - e < line ? (z < 7 ? INK : WIRE) : (z === 8 || z === 9) && M[w % n]?.[0](((e - 0.5) * TAU * RAD[i]) / n, RAD[i]) ? M[w % n][z - 7] : T[w % n][z - 5]; }
   dx.putImageData(img, 0, 0);
 }
 /** 칸 가운데의 화면 자리. k = 가운데에서 떨어진 정도(0..1) */
@@ -51,11 +52,12 @@ export function drawBoard(run, cells, t, glow = {}, darts = [], turn = 0) {
   for (const [i, col] of Object.entries(glow)) { wedge(Number(i), turn); ctx.fillStyle = col; ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 6); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
   cells.forEach((c, i) => {
     const [x, y] = mid(i, 0.72, turn).map(Math.round); if (c.t === 'unit') portrait(ctx, c.job ?? c.id, c.g, x - 1, y + 15, 1, { size: 0.75 }); else { rect(x - 16, y - 19, 32, 32, C.ink); rect(x - 15, y - 18, 30, 30, tone(TRAPS[c.id].color, -0.3)); ui.icon(c.id, x - 14, y - 17, 2); }
+    if (c.set) { rect(x - 25, y - 21, 16, 16, C.ink); ui.icon(c.set, x - 24, y - 20); }
     pips(c.g, x, y + 17); if (c.up) { const s = `+${c.up}`, w = ui.wide(s, 11); rect(x + 15 - w / 2, y - 20, w, 12, C.ink); text(s, x + 15, y - 19, { size: 11, align: 'center', color: C.good }); }
   });
   const base = chanceOf(run), y = ui.touch ? 61 : 59; [['x2', X2, CX - 68], ['x3', X3, CX + 4]].forEach(([n, col, x]) => { rect(x, y, 64, 15, C.ink); rect(x + 4, y + 4, 7, 7, col); text(`${n}  ${Math.round(base[n] * 100)}%`, x + 15, y + 2, { color: tone(col, 0.35) }); });
   const c = Math.cos(turn * TAU), s = Math.sin(turn * TAU), at = (d) => [CX + (d.x * c - d.y * s) * P, CY + (d.x * s + d.y * c) * P]; for (const d of darts) stick(...at(d));
-  if (D.flash?.board === cells[0].t) for (const d of D.flash.hits) if (d.n > 1) { const [a, b0] = at(d), b = Math.round(b0 - 22 - Math.min(1, D.flash.t * 4) * 6), col = d.n > 2 ? X3 : X2; rect(a - 15, b - 1, 30, 18, C.ink); rect(a - 14, b, 28, 16, col); text(`x${d.n}`, a, b + 2, { align: 'center', size: 14, bold: true, color: '#ffffff' }); }
+  if (D.flash?.board === cells[0].t) for (const d of D.flash.hits) if (d.n > 1) { const [a, b0] = at(d), b = Math.round(b0 - 22 - Math.min(1, D.flash.t * 4) * 6), col = d.n > 3 ? '#9444d4' : d.n > 2 ? X3 : X2; rect(a - 15, b - 1, 30, 18, C.ink); rect(a - 14, b, 28, 16, col); text(`x${d.n}`, a, b + 2, { align: 'center', size: 14, bold: true, color: '#ffffff' }); }
 }
 /** 꽂힌 다트. 끝이 (x, y)다 */
 function stick(x, y, s = 1) {

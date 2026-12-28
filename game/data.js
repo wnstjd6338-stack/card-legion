@@ -36,6 +36,8 @@ export const JOBS = {
   shadow: { base: 'assassin', name: '시프', k: { hp: 1.25, atk: 1.1 }, desc: '체력이 절반이 되면 은신해 적의 눈을 피하고 분신 둘을 부른다' },
   priest: { base: 'healer', name: '프리스트', k: { atk: 1.15 }, mend: 2.2, desc: '한 번에 셋을 크게 치유한다. 모든 아군이 받는 치유 +30%' },
   buffer: { base: 'healer', name: '버퍼', k: { hp: 1.2 }, mend: 0.9, desc: '모든 아군의 공격력 +30% (겹치지 않음). 치유도 조금 한다' },
+  divine: { top: true, base: 'archer', name: '신궁', k: { hp: 1.5, atk: 1.25, as: 1.3 }, range: 400, crit: 0.25, desc: '빛의 화살이 적 셋을 꿰뚫는다. 4번째 공격마다 모든 적에게 화살비를 내린다' },
+  dragon: { top: true, base: 'shield', name: '용기사', k: { hp: 1.7, atk: 2, as: 1.2 }, armor: 0.3, range: 36, reflect: 0.6, desc: '적을 도발하고 받은 피해를 되돌려준다. 6초마다 용의 불길로 앞의 적들을 태운다' },
   master: { top: true, base: 'assassin', name: '마스터 어쌔신', k: { hp: 1.3, atk: 0.4, as: 2.4 }, range: 200, crit: 0.35, desc: '7초마다 분신 셋을 부르고, 창과 단검과 수리검을 쉴 새 없이 쏟아낸다' },
   valkyrie: { top: true, base: 'healer', name: '발키리', k: { hp: 1.8, atk: 1.5, as: 1.2 }, range: 210, mend: 1.5, desc: '모든 아군의 공격력 +50%. 4초마다 모든 아군을 치유한다' },
   plague: { top: true, base: 'mage', name: '재앙술사', k: { hp: 1.4, atk: 0.7, as: 1.6 }, range: 230, splash: 56, hexed: 0.4, desc: '맞은 적은 중독되고 약해진다. 7초마다 모든 적에게 저주를 퍼뜨리고, 처치하면 금화를 훔친다' },
@@ -45,6 +47,14 @@ export const JOBS = {
 /** 등급 g(4 = 5성, 5 = 6성)에서 나오는 직업 */
 export const jobsAt = (g) => Object.keys(JOBS).filter((j) => !!JOBS[j].top === (g === 5));
 export const CLASSES = Object.keys(UNITS);
+
+/** 세트: 유닛 타일에 가끔 붙는다. 유닛 판에 놓인 장수로 세고 2장과 4장에서 켜진다. v = [2장, 4장]의 값, tier = 짧은 설명 */
+export const SETS = {
+  multi: { name: '배율', color: '#ffd040', v: [2, 3], tier: ['유닛 2배', '유닛 3배'], desc: '이 세트의 칸에 꽂히면 유닛이 2배(2장), 3배(4장)로 나온다. x2, x3 칸과 곱해진다' },
+  spirit: { name: '정령', color: '#58e8e0', v: [0.1, 0.2], dark: 0.15, tier: ['빛의 정령', '어둠의 정령'], desc: '2장: 빛의 정령이 아군의 공격력과 공격 속도를 10% 올린다. 4장: 20%로 강해지고, 어둠의 정령이 적의 공격력을 15% 낮추고 받는 피해를 15% 늘린다' },
+  rise: { name: '승급', color: '#ff7868', v: [1, 2], tier: ['별 +1', '별 +2'], desc: '이 세트의 칸에서 나오는 유닛의 별이 1개(2장), 2개(4장) 늘어난다. 6성까지' },
+};
+export const SET_IDS = Object.keys(SETS);
 
 const pc = (v) => `${Math.round(v * 100)}%`, sec = (v) => `${Number(v.toFixed(1))}초`;
 /** 함정. 전투 전에 길에 놓고, 적이 밟으면 둘레 r 안의 적 모두에게 걸린다. RULES.trap.uses번 쓰면 부서진다. dmg가 있으면 v는 피해, 없으면 지속 시간(초) */
@@ -109,7 +119,7 @@ export const CYCLE = ['fight', 'fight', 'fight', 'elite', 'fight', 'fight', 'fig
 export const SHOP_EVERY = 5;
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..60. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 0.57, grow: 1.06, elite: 0.6, boss: 0.45, many: 2.4 };
+export const TUNE = { base: 0.57, grow: 1.081, elite: 0.6, boss: 0.45, many: 2.4 };
 export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
 
 /** 라운드의 종류 */
@@ -134,7 +144,7 @@ export const SOULS = { elite: 1, boss: 3 };
 
 export const RULES = {
   hearts: 3, darts: { unit: 3, trap: 2 }, x2: 0.1, x3: 0.05, up: 0.1,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
-  tiles: 3, trapTile: 0.3, luckCap: 0.5, enrageAt: 60,                      // trapTile = 제시되는 타일이 함정일 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
+  tiles: 3, trapTile: 0.3, setTile: 0.35, luckCap: 0.5, enrageAt: 60,                      // trapTile = 제시되는 타일이 함정일 확률, setTile = 유닛 타일에 세트가 붙을 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
   gold: { fight: 12, elite: 22, boss: 45, round: 0.4 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율
   edit: { drop: 50, copy: 100 }, cells: [5, 15],                            // 상점에서 다트판의 칸을 지우는 값과 복사하는 값, 한 판에 남길 수 있는 칸 수의 범위

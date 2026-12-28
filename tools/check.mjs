@@ -1,6 +1,6 @@
 // 규칙 점검: node tools/check.mjs
 import assert from 'node:assert/strict';
-import { RELICS, RELIC_IDS, ROWS, TOTAL, CHAPTERS, CLASSES, ENEMIES, RULES, JOBS, TRAPS, TRAP_IDS } from '../game/data.js';
+import { RELICS, RELIC_IDS, ROWS, TOTAL, CHAPTERS, CLASSES, ENEMIES, RULES, JOBS, TRAPS, TRAP_IDS, SETS, SET_IDS } from '../game/data.js';
 import * as R from '../game/rules.js';
 import { createBattle } from '../game/battle.js';
 import { manage } from '../game/bot.js';
@@ -34,6 +34,30 @@ test('라운드마다 유닛 다트 3개와 함정 다트 2개. 다 던지면 �
 const many = (relics, turn = () => 0) => { const run = R.createRun(9), k = Array(10).fill(0), x = [0, 0, 0, 0], N = 40000; Object.assign(run.relics, relics); for (let i = 0; i < N; i++) { run.phase = 'dart'; run.left.unit = 5; run.units = []; run.stuck = []; const d = R.throwDart(run, 'unit', turn()), q = Math.hypot(d.x, d.y), g = R.ringsOf(run); k[d.cell]++; x[d.n]++; assert.ok(q <= 1 + 1e-9); assert.equal(d.cell, R.cellAt(run, 'unit', d.x, d.y)); assert.equal(run.units.length, d.n); assert.ok(run.units.every((u) => u.id === run.boards.unit[d.cell].id)); assert.equal(new Set(run.units.map((u) => u.uid)).size, d.n); assert.equal(d.n, q >= g.two ? 2 : q >= g.from && q < g.to ? 3 : 1); } return { k: k.map((v) => v / N), x: x.map((v) => v / N) }; };
 test('다트는 열 칸에 고르게 꽂히고, 꽂힌 칸의 것이 나온다', () => { many({}).k.forEach((v) => near(v, 0.1, 0.01)); many({}, R.rngFrom(5)).k.forEach((v) => near(v, 0.1, 0.01)); const run = R.createRun(9); for (let i = 0; i < 10; i++) assert.equal(R.cellAt(run, 'unit', Math.sin(i * Math.PI / 5) * 0.8, -Math.cos(i * Math.PI / 5) * 0.8), i); });
 test('x2 칸은 10%, x3 칸은 5%이고 유물마다 5%와 3%씩 오른다. 나온 수도 그만큼이다', () => { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [5, 5]]) { const { x } = many({ double: a, triple: b }), c = R.chanceOf({ relics: { double: a, triple: b } }); near(c.x2, 0.1 + a * 0.05); near(c.x3, 0.05 + b * 0.03); near(x[2], c.x2, 0.01); near(x[3], c.x3, 0.008); } });
+const setBoard = (id, n, o = {}) => { const run = R.createRun(3); for (let i = 0; i < n; i++) run.boards.unit[i] = { t: 'unit', id: 'mage', g: 0, up: 0, set: id, roll: i, ...o }; return run; };
+test('배율 세트: 2장이면 2배, 4장이면 3배. x3 칸과 곱해 다트 하나로 9마리까지, 세트가 아닌 칸은 그대로', () => {
+  for (const [k, v] of [[1, 1], [2, 2], [3, 2], [4, 3], [6, 3]]) { const run = setBoard('multi', k), seen = new Set(), other = new Set(); for (let i = 0; i < 4000; i++) { run.phase = 'dart'; run.left.unit = 5; run.units = []; run.stuck = []; const d = R.throwDart(run, 'unit'); assert.equal(run.units.length, d.n); (d.cell < k ? seen : other).add(d.n); } assert.deepEqual([...seen].sort(), [v, v * 2, v * 3].sort()); assert.deepEqual([...other].sort(), [1, 2, 3]); }
+});
+test('신궁과 용기사: 모든 직업에 6성이 있고, 화살비가 모든 적을 때리며, 용기사는 도발하고 되돌려주고 불길로 태운다', () => {
+  for (const id of CLASSES) assert.ok(Object.values(JOBS).some((J) => J.top && J.base === id), id); const many = foes({ goblin: 8 }, 40), hit = new Set();
+  fight([unit('archer', 5, { job: 'divine' })], [], many, { for: 8, each: (B) => { for (const u of B.units) if (u.side && u.hp < u.max) hit.add(u.id); } }); assert.equal(hit.size, 8);
+  let burnt = 0, taunted = 0, seen = 0; const orcs = foes({ orc: 4 }, 6); fight([unit('shield', 5, { job: 'dragon', x: 250 })], [], orcs, { for: 14, each: (B) => { burnt = Math.max(burnt, B.units.filter((u) => u.side && u.burn > 0).length); } }); assert.ok(burnt >= 2, `불탄 적 ${burnt}`);
+  fight([unit('shield', 5, { job: 'dragon', x: 360 }), unit('archer', 5, { job: 'sniper', x: 410 })], [], orcs, { for: 1, each: (B) => { const d = B.units[0]; for (const u of B.units) if (u.side && u.target && Math.hypot(u.x - d.x, u.y - d.y) < 110) { seen++; if (u.target === d) taunted++; } } }); assert.ok(seen > 20 && taunted === seen, `도발 ${taunted}/${seen}`);
+});
+test('승급 세트: 2장이면 별 +1, 4장이면 별 +2. 5성부터 직업이 붙고 6성을 넘지 않으며, 판에 적힌 등급은 그대로다', () => {
+  for (const id of CLASSES) for (let g = 0; g < 6; g++) for (const k of [1, 2, 4]) for (let roll = 0; roll < 6; roll++) { const job = g < 4 ? {} : { job: Object.keys(JOBS).find((j) => JOBS[j].base === id && (g < 5 || JOBS[j].top)) ?? Object.keys(JOBS).find((j) => JOBS[j].base === id) }, run = setBoard('rise', k, { id, g, roll, ...job }), c = R.liveBoard(run, 'unit')[0]; assert.equal(c.g, Math.min(5, g + [0, 0, 1, 1, 2][k])); assert.equal(run.boards.unit[0].g, g); assert.equal(!!c.job, c.g >= 4); if (c.job) { assert.equal(JOBS[c.job].base, id); if (c.g === 4) assert.ok(!JOBS[c.job].top); } assert.ok(R.statsOf(run, c).atk > 0); assert.equal(R.liveBoard(run, 'unit')[9], run.boards.unit[9]); }
+  const run = setBoard('rise', 4); run.boards.unit.length = 5; run.boards.unit[4] = { ...run.boards.unit[0] }; R.throwDart(run, 'unit'); assert.ok(run.units.every((u) => u.g === 2));
+});
+test('정령 세트: 2장이면 빛의 정령, 4장이면 더 센 빛과 어둠의 정령. 다트에 맞지 않아도 나온다', () => {
+  const S = SETS.spirit; for (const [k, l, d] of [[0, 0, 0], [1, 0, 0], [2, S.v[0], 0], [3, S.v[0], 0], [4, S.v[1], S.dark]]) assert.deepEqual(R.spiritsOf(setBoard('spirit', k)), { light: l, dark: d });
+  const first = (k) => { const run = setBoard('spirit', k); run.units = [unit('archer', 0, { x: 200 })]; run.traps = []; const B = createBattle(run, 11, { foes: [{ kind: 'orc', x: 300, y: 254 }], total: { orc: 1 }, mul: 50 }); let ally = 0, hit = 0, at = 0; for (let i = 0; i < 1800 && !(hit && ally); i++) { B.update(1 / 60); for (const e of B.events) if (e.type === 'hurt') { if (e.side && !hit) { hit = e.v; at = B.t; } else if (!e.side && !ally) ally = e.v; } } return { hit, ally }; }, a = first(0), b = first(2), c = first(4);
+  near(b.hit / a.hit, 1.1, 0.06); near(b.ally, a.ally, 1); near(c.hit / a.hit, 1.2 * 1.15, 0.08); near(c.ally / a.ally, 0.85, 0.01);
+});
+test('세트는 유닛 타일에만 35%로 붙고, 겹치거나 등급이 오르면 새 세트가 이기며 없으면 남는다. 복사와 삭제도 장수에 센다', () => {
+  let k = 0, s = 0; const ids = new Set(); for (let i = 0; i < 1500; i++) for (const o of won(R.createRun(i), 30).offer) { if (o.t === 'trap') assert.equal(o.set, undefined); else { k++; if (o.set) { s++; ids.add(o.set); } } } near(s / k, RULES.setTile, 0.03); assert.deepEqual([...ids].sort(), [...SET_IDS].sort());
+  const run = setBoard('multi', 1), T = { t: 'unit', id: 'mage', g: 0, up: 0 }; assert.equal(R.laid(run, T, 0).set, 'multi'); assert.equal(R.laid(run, { ...T, g: 2 }, 0).set, 'multi'); assert.equal(R.laid(run, { ...T, set: 'rise', roll: 1 }, 0).set, 'rise'); assert.equal(R.laid(run, { ...T, id: 'archer' }, 0).set, undefined);
+  won(run, 5); R.skipTile(run); run.gold = 500; R.editCell(run, 'copy', 'unit', 0); assert.equal(R.setCount(run.boards.unit, 'multi'), 2); assert.equal(R.timesOf(run.boards.unit, run.boards.unit[1]), 2);
+});
 test('타일 다시 뽑기는 라운드마다 한 번, 운명의 주사위마다 한 번 더', () => { const run = won(R.createRun(4), 1), a = JSON.stringify(run.offer); assert.equal(run.rerolls, 1); assert.ok(R.reroll(run)); assert.notEqual(JSON.stringify(run.offer), a); assert.equal(run.offer.length, 3); assert.equal(R.reroll(run), false); run.relics.again = 2; R.skipTile(run); assert.equal(R.reroll(run), false); won(run, 2); assert.equal(run.rerolls, 3); });
 test('도는 판: 판이 돌아간 만큼 다른 칸이 나오고, 다트는 판에 붙은 자리로 남는다', () => { const at = (turn) => R.throwDart(R.createRun(8), 'unit', turn), a = at(0); for (let i = 0; i < 10; i++) { const d = at(i / 10); assert.equal(d.cell, (a.cell + 10 - i) % 10); near(d.sx, a.sx); near(d.sy, a.sy); near(Math.hypot(d.x, d.y), Math.hypot(a.x, a.y)); assert.equal(d.n, a.n); } });
 test('라운드가 끝나면 유닛과 함정이 모두 사라지고 판은 남는다', () => { const run = throwAll(R.createRun(5)); R.startWave(run); R.settle(run, true); R.putTile(run, 0, 0); assert.equal(R.roundOf(run), 2); assert.equal(run.phase, 'dart'); assert.deepEqual([run.units, run.traps, run.stuck], [[], [], []]); assert.deepEqual(run.left, { unit: 3, trap: 2 }); });

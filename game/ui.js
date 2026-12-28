@@ -201,6 +201,9 @@ const I = {
   double: (p) => { const c = '#fce078'; for (const [x, y, w, h] of [[4, 0, 6, 1], [4, 13, 6, 1], [0, 4, 1, 6], [13, 4, 1, 6], [2, 1, 2, 1], [10, 1, 2, 1], [2, 12, 2, 1], [10, 12, 2, 1], [1, 2, 1, 2], [12, 2, 1, 2], [1, 10, 1, 2], [12, 10, 1, 2]]) p(x, y, w, h, c); p(4, 3, 6, 2, '#ffffff'); p(8, 5, 2, 1, '#ffffff'); p(4, 6, 6, 2, '#ffffff'); p(4, 8, 2, 1, '#ffffff'); p(4, 9, 6, 2, '#ffffff'); },
   triple: (p) => { const c = '#ff98a0'; for (const [x, y, w, h] of [[4, 0, 6, 1], [4, 13, 6, 1], [0, 4, 1, 6], [13, 4, 1, 6], [2, 1, 2, 1], [10, 1, 2, 1], [2, 12, 2, 1], [10, 12, 2, 1], [1, 2, 1, 2], [12, 2, 1, 2], [1, 10, 1, 2], [12, 10, 1, 2]]) p(x, y, w, h, c); p(4, 3, 6, 2, '#ffffff'); p(8, 5, 2, 1, '#ffffff'); p(5, 6, 5, 2, '#ffffff'); p(8, 8, 2, 1, '#ffffff'); p(4, 9, 6, 2, '#ffffff'); },
   again: (p) => { p(2, 1, 10, 12, '#d4dee8'); p(1, 2, 12, 10, '#d4dee8'); p(2, 1, 10, 1, '#ffffff'); p(1, 2, 1, 9, '#ffffff'); p(2, 12, 10, 1, '#8898ac'); p(12, 3, 1, 9, '#8898ac'); for (const [x, y] of [[3, 3], [9, 3], [6, 6], [3, 9], [9, 9]]) p(x, y, 2, 2, x === 6 ? '#e04a40' : '#28303c'); },
+  multi: (p) => { for (const [x, y] of [[1, 5], [7, 1]]) { p(x, y, 6, 8, '#14101c'); p(x + 1, y + 1, 4, 6, '#ffd040'); p(x + 1, y + 1, 4, 1, '#fff4c0'); p(x + 2, y + 3, 2, 2, '#a06818'); } p(8, 10, 5, 1, '#ffffff'); p(10, 8, 1, 5, '#ffffff'); },
+  spirit: (p) => { p(6, 0, 2, 3, '#a8f8f0'); p(4, 3, 6, 2, '#58e8e0'); p(3, 5, 8, 5, '#58e8e0'); p(4, 10, 6, 2, '#38a8b0'); p(6, 12, 2, 1, '#38a8b0'); p(4, 5, 3, 2, '#e0fffc'); p(5, 7, 1, 2, '#14101c'); p(8, 7, 1, 2, '#14101c'); p(1, 3, 1, 1, '#ffffff'); p(12, 2, 1, 1, '#ffffff'); p(12, 10, 1, 1, '#ffffff'); },
+  rise: (p) => { for (const y of [1, 7]) for (let i = 0; i < 6; i++) { p(6 - i, y + i, 2, 2, y > 1 ? '#c84840' : '#ff7868'); p(6 + i, y + i, 2, 2, y > 1 ? '#c84840' : '#ff7868'); } p(6, 1, 2, 1, '#ffd8d0'); },
   offer: (p) => { p(1, 5, 12, 8, '#a87444'); p(1, 5, 12, 2, '#c8945c'); p(1, 11, 12, 2, '#74502c'); p(2, 1, 4, 4, '#5aa8f0'); p(8, 1, 4, 4, '#b878f0'); p(5, 3, 4, 4, '#f0c050'); p(2, 1, 4, 1, '#c0e0ff'); p(8, 1, 4, 1, '#e8d0ff'); p(5, 3, 4, 1, '#fff0b0'); p(6, 8, 2, 3, '#f0c050'); },
   spike: (p) => { p(1, 10, 12, 3, '#74502c'); p(1, 10, 12, 1, '#a87444'); for (const [x, h] of [[2, 6], [6, 8], [10, 6]]) { p(x, 10 - h, 1, h, '#ffffff'); p(x + 1, 11 - h, 1, h - 1, '#98a4b4'); p(x - 1, 8, 1, 2, '#c0c8d4'); } },
   fire: (p) => { p(6, 0, 2, 3, '#f07040'); p(4, 3, 6, 3, '#f07040'); p(2, 5, 10, 6, '#e05028'); p(3, 11, 8, 2, '#b83034'); p(5, 6, 4, 6, '#f8b048'); p(6, 8, 2, 4, '#fff0b0'); p(10, 3, 1, 2, '#f8b048'); p(3, 3, 1, 1, '#f8b048'); },
@@ -227,4 +230,13 @@ export function thumb(c, x, y, w, h, o = {}) {
   if (c.t === 'unit') portrait(ctx, c.job ?? c.id, c.g, x + w / 2 - 2 * s, y + h - 1 + (h < 44 * s ? Math.min(8, 44 * s - h) : 0), s, { swing: o.swing ?? -1 });
   else { const k = Math.max(1, Math.floor(Math.min(w, h) / 15)); rect(x + (w - 14 * k) / 2 - 2, y + (h - 14 * k) / 2 - 2, 14 * k + 4, 14 * k + 4, tone(infoOf(c).color, -0.5)); icon(c.id, Math.round(x + (w - 14 * k) / 2), Math.round(y + (h - 14 * k) / 2), k); }
   ctx.restore();
+}
+
+/** 세트의 무늬: 배율은 빗금, 정령은 마름모, 승급은 위로 향한 꺾쇠. (u, v)가 무늬 안인가. 24칸마다 되풀이된다 */
+export const motif = { multi: (u, v) => mod(u + v, 12) < 4, spirit: (u, v) => Math.abs(mod(u, 12) - 6) + Math.abs(mod(v, 12) - 6) < 3.2, rise: (u, v) => mod(v + Math.abs(mod(u + 12, 24) - 12), 12) < 4 };
+const mod = (a, n) => ((a % n) + n) % n, weaves = {};
+/** 세트 무늬로 채운 네모 */
+export function motifRect(id, color, x, y, w, h) {
+  if (!weaves[id]) { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.fillStyle = color; for (let i = 0; i < 576; i++) if (motif[id](i % 24, -Math.floor(i / 24))) g.fillRect(i % 24, Math.floor(i / 24), 1, 1); weaves[id] = ctx.createPattern(c, 'repeat'); }
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.fillStyle = weaves[id]; ctx.fillRect(0, 0, Math.round(w), Math.round(h)); ctx.restore();
 }

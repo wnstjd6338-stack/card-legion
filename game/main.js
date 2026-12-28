@@ -85,6 +85,8 @@ function drawShot(r, s) {
     r.batch.style({ z: 0.33, emis: 30, occ: 0 }); r.batch.line(s.x - c, y - d, s.x, y, 1, 0xf0ead4); r.batch.rect(Math.round(s.x) - 1, Math.round(y) - 1, 2, 2, 0xe0e8f0); r.batch.style({ emis: 0 });
   } else if (s.look === 'bolt') {
     const c = Math.cos(s.ang), d = Math.sin(s.ang); r.fx.style({ blend: 'alpha' }); r.fx.line(s.x - c * 60, y - d * 60, s.x, y, 3, 0xf0b838, 0.45); r.fx.line(s.x - c * 26, y - d * 26, s.x, y, 3, 0xfff4e8, 1);
+  } else if (s.look === 'ray') {                                                      // 신궁의 빛의 화살
+    const c = Math.cos(s.ang), d = Math.sin(s.ang), q = (a, b, w, col, o) => r.fx.line(s.x - c * a, y - d * a, s.x - c * b, y - d * b, w, col, o); r.fx.style({ blend: 'alpha' }); q(46, 0, 5, 0x58d8a0, 0.3); q(30, 0, 3, 0xc8ffd8, 0.7); q(16, -4, 2, 0xffffff, 1); r.fx.circle(s.x, y, 3, 0xfce48c, 0.9);
   } else if (s.look === 'spear' || s.look === 'dagger') {                          // 던진 창과 단검: 자루, 날, 뒤에 남는 바람 자국
     const c = Math.cos(s.ang), d = Math.sin(s.ang), L = s.look === 'spear' ? 20 : 8, q = (a, b, w, col, o = 1) => r.fx.line(s.x - c * a, y - d * a, s.x - c * b, y - d * b, w, col, o); r.fx.style({ blend: 'alpha' });
     q(L * 1.9, L, 2, 0xf4f0e0, 0.28); q(L + 1, -1, 4, 0x14101c); q(L, 0, 2, s.look === 'spear' ? 0xb88450 : 0x8c5c34); q(L * 0.34, -1, 2, s.crit ? 0xfce078 : 0xd4dee8); if (s.look === 'spear') q(L * 0.5, L * 0.36, 2, 0xcc4038);
@@ -114,6 +116,18 @@ function drawTrap(r, z) {
     default: plate(0x481c74, 0x2c1848); q(-6, -2, 12, 1, 0xd49cfc); q(-6, 1, 12, 1, 0xd49cfc); q(-1, -3, 2, 6, 0xd49cfc); if (Math.floor(G.t * 3) % 2) { q(-5, -7, 1, 2, 0xd49cfc); q(5, -9, 1, 2, 0xd49cfc); }
   } b.style({ emis: 0 });
 }
+/** 정령: 빛은 아군 위에, 어둠은 적 앞에 떠 있다. 싸우지도 맞지도 않는다 */
+function drawSpirits(r, { light, dark }) {
+  const one = (x0, y0, s, C, wing) => {
+    const x = Math.round(x0 + Math.sin(G.t * 0.9 + x0) * 9), y = Math.round(y0 + Math.sin(G.t * 2.1 + x0) * 4), q = (a, b, w, h, c, o = 1) => r.fx.rect(x + a * 2, y + b * 2, w * 2, h * 2, c, o), f = Math.floor(G.t * 6) % 2; r.fx.style({ blend: 'alpha' }); r.fx.circle(x, y, 26 * s, C[1], 0.12); r.fx.circle(x, y, 18 * s, C[1], 0.2);
+    for (const m of [-1, 1]) for (const [a, b, h] of wing) q(m > 0 ? a : -a - 2, b - f, 2, h, C[2], 0.85);
+    q(-4, -5, 8, 11, 0x14101c); q(-5, -4, 10, 9, 0x14101c); q(-3, 6, 6, 1, 0x14101c); q(-1, 7, 2, 2 - f, 0x14101c); q(-3, -4, 6, 9, C[1]); q(-4, -3, 8, 7, C[1]); q(-3, -4, 4, 3, C[0]); q(-2, 5, 4, 1, C[2]); q(-3, 3, 6, 1, C[2]); q(-2, -1, 1, 2, C[3]); q(1, -1, 1, 2, C[3]);
+    for (let i = 0; i < 5; i++) { const k = (G.t * 0.5 + i * 0.2) % 1; r.fx.rect(Math.round(x + Math.sin(i * 2.4 + G.t) * 20), Math.round(y + 14 + k * 22), 2, 2, C[i % 2], 0.9 - k * 0.9); }
+  };
+  if (light) one(96, 176, light > 0.1 ? 1.25 : 1, [0xffffff, 0xffe890, 0xa8f8f0, 0x3a2820], [[6, -4, 4], [8, -6, 4], [10, -7, 3]]);
+  if (light > 0.1) r.fx.rect(88 + Math.round(Math.sin(G.t * 0.9 + 96) * 9), Math.round(158 + Math.sin(G.t * 2.1 + 96) * 4), 16, 2, 0xffd040, 1);
+  if (dark) one(400, 172, 1.1, [0xb070f0, 0x5c2c94, 0x2c1848, 0xff5070], [[6, -5, 3], [8, -7, 5], [10, -4, 4]]);
+}
 /** 전투를 기다리는 아군과 적 */
 const still = (u, i) => ({ id: u.uid ?? i, kind: u.id ?? u.kind, look: u.job ?? u.id ?? u.kind, x: u.x, y: u.y, face: u.kind ? -1 : 1, st: { g: u.g }, walk: 0, moving: false, swing: -1, flash: 0, dead: false, frozen: 0 });
 const cam = { x: 0, y: 0, shakeX: 0, shakeY: 0 };
@@ -133,11 +147,11 @@ const scene = {
   render(r) {
     if (G.act < 0) return;
     if (G.view !== 'run') { drawFire(r, G.t); for (const u of CAMP) drawUnit(r, u); return; }
-    if (G.run.phase === 'place' && !throwing()) { for (const o of G.run.traps) drawTrap(r, { x: o.x, y: o.y, src: o }); for (const u of [...G.run.units, ...R.encounter(G.run).foes].map(still)) drawUnit(r, u); }
+    if (G.run.phase === 'place' && !throwing()) { for (const o of G.run.traps) drawTrap(r, { x: o.x, y: o.y, src: o }); for (const u of [...G.run.units, ...R.encounter(G.run).foes].map(still)) drawUnit(r, u); drawSpirits(r, R.spiritsOf(G.run)); }
     if (G.battle) {
       for (const z of G.battle.traps) drawTrap(r, z);
       for (const u of G.battle.units) drawUnit(r, u);
-      for (const s of G.battle.shots) drawShot(r, s);
+      drawSpirits(r, G.battle.spirits); for (const s of G.battle.shots) drawShot(r, s);
       r.fx.style({ blend: 'alpha' }); for (const u of G.battle.units) if (u.frozen > 0 && !u.dead) { const s = bodyOf(u.look, 0).size, k = Math.round(s * 0.42), h = Math.round(s * (u.st.boss ? 0.35 : 1)); r.fx.rect(Math.round(u.x - k), Math.round(u.y - h), k * 2, h + 2, 0x90d0fc, u.st.boss ? 0.5 : 0.26); r.fx.rect(Math.round(u.x - k + 3), Math.round(u.y - h + 4), 2, Math.round(h * 0.5), 0xffffff, 0.7); }
     }
     G.fx.draw(r);

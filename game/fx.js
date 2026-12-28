@@ -22,6 +22,7 @@ export function createFx() {
       case 'guard': F.rings.push({ x: e.x, y: e.y, r: 130, t: 0, life: 0.55, c: 0xf0c050 }); burst(e.x, e.y - 4, 26, DUST, 170, 30, 0.5); F.shake = Math.max(F.shake, 2); sound('boom'); break;
       case 'storm': { const c = e.look === 'ice' ? ICE : [0xd4f49c, 0x74a83c, 0x481c74]; for (let i = 0; i < 3; i++) F.rings.push({ x: e.x, y: e.y, r: 120 + i * 50, t: -i * 0.08, life: 0.8, c: c[1] }); for (let i = 0; i < 24; i++) { const a = i * 0.262; burst(e.x + Math.cos(a) * 200, e.y + Math.sin(a) * 40 - 12, 5, c, 50, 60, 0.8); } F.shake = Math.max(F.shake, 2); sound('magic'); break; }
       case 'cheer': F.rings.push({ x: e.x, y: e.y, r: e.r ?? 70, t: 0, life: 0.6, c: 0xf0c050 }); burst(e.x, e.y - 24, 10, GOLDEN, 50, 60, 0.6); break;
+      case 'spirit': for (const [x, y] of e.at.slice(0, 24)) burst(x, y - 20, 4, e.id === 'dark' ? DARK : [0xfff4c0, 0xa8f8f0], 20, e.id === 'dark' ? 5 : 60, 0.6); break;
       case 'vanish': burst(e.x, e.y - 14, 40, DARK, 90, 30, 0.7); F.rings.push({ x: e.x, y: e.y, r: 34, t: 0, life: 0.5, c: 0x9444d4 }); sound('leap'); break;
       case 'coin': burst(e.x, e.y - 20, 5 + e.v, GOLDEN, 40, 90, 0.6); sound('pick'); break;
       case 'heal': burst(e.x, e.y - 14, 8, HEAL, 25, 50, 0.6); break;
