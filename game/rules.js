@@ -14,7 +14,7 @@ const rnd = (run) => mix((run.s = (run.s + 0x6d2b79f5) >>> 0)), any = (run, l) =
 export const VERSION = 14;
 /** phase: 'dart' 던지기 → 'place' 배치 → 'wave' 전투 → (보스를 이기면 'legend' 전설 유물) → 'tile' 타일 고르기 → (정예와 보스를 이기면 'shop') → 다음 'dart'. 끝은 'over', 'clear' */
 export function createRun(seed, traits = {}) {
-  const run = { v: VERSION, seed: seed >>> 0, s: seed >>> 0, traits: { ...traits }, ch: 0, row: 0, phase: 'dart', tries: 0, hearts: 0, gold: (traits.luck ?? 0) * 20, kills: 0, uid: 1,
+  const run = { v: VERSION, seed: seed >>> 0, s: seed >>> 0, traits: { ...traits }, ch: 0, row: 0, pace: [TUNE.base, TUNE.grow], phase: 'dart', tries: 0, hearts: 0, gold: (traits.luck ?? 0) * 20, kills: 0, uid: 1,
     board: [...CLASSES, ...CLASSES].map((id) => ({ t: 'unit', id, g: 0, up: 0 })), left: 0, units: [], traps: [], stuck: [], relics: {}, offer: null, shop: null, last: null };
   run.hearts = maxHearts(run); for (let i = 0; i < (traits.relic ?? 0); i++) gain(run, any(run, RELIC_IDS.filter((id) => open(run, id)))); ready(run); return run;
 }
@@ -42,12 +42,12 @@ function newTile(run) {
   const g = pick(tileOdds(run), rnd(run)), job = g < 4 ? null : any(run, jobsAt(g)), c = { t: 'unit', id: job ? JOBS[job].base : any(run, CLASSES), g, up: 0, ...(job && { job }) };
   return rnd(run) < RULES.setTile ? { ...c, set: any(run, SET_IDS) } : c;
 }
-const better = (a, b) => a.g > b.g || (a.g === b.g && a.job !== b.job);
-/** 이 타일을 i번째 칸에 놓으면: 'up' = 같은 종류라 그 종류 모두 +20%, 'rise' = 같은 종류의 더 높은 등급이나 다른 전직이라 모두 바뀐다, 'swap' = 이 칸의 종류가 바뀐다 */
-export function effectAt(run, tile, i) { const c = run.board[i]; return c.id !== tile.id ? 'swap' : better(tile, c) ? 'rise' : 'up'; }
+const TOP = GRADES.length - 1, better = (a, b) => a.g > b.g || (a.g === TOP && b.g === TOP && a.job !== b.job), merges = (a, b) => a.g === b.g && a.g < TOP;
+/** 이 타일을 i번째 칸에 놓으면: 'rise' = 같은 종류라 모두 승급한다 (같은 등급이면 한 단계 위로, 더 높은 등급이면 그 등급으로, 다른 6성이면 그 직업으로), 'up' = 등급이 낮거나 이미 같은 6성이라 그 종류 모두 +20%, 'swap' = 이 칸의 종류가 바뀐다 */
+export function effectAt(run, tile, i) { const c = run.board[i]; return c.id !== tile.id ? 'swap' : better(tile, c) || merges(tile, c) ? 'rise' : 'up'; }
 /** 이 타일을 i번째 칸에 놓은 뒤의 판. 등급과 강화는 같은 종류의 모든 칸에 걸리고, 세트는 놓은 칸에만 붙는다 (새 타일에 세트가 없으면 같은 종류일 때만 남는다) */
 export function laid(run, tile, i) {
-  const l = run.board, own = l.find((c) => c.id === tile.id), what = effectAt(run, tile, i), top = own && !better(tile, own) ? own : tile, set = tile.set ?? (what === 'swap' ? null : l[i].set), base = { t: tile.t, id: tile.id, g: top.g, up: (own?.up ?? 0) + (what === 'up' ? 1 : 0), ...(top.job && { job: top.job }) };
+  const l = run.board, own = l.find((c) => c.id === tile.id), what = effectAt(run, tile, i), top = what === 'rise' && merges(tile, own) ? raised(run, own, 1) : own && !better(tile, own) ? own : tile, set = tile.set ?? (what === 'swap' ? null : l[i].set), base = { t: tile.t, id: tile.id, g: top.g, up: (own?.up ?? 0) + (what === 'up' ? 1 : 0), ...(top.job && { job: top.job }) };
   return l.map((c, k) => { const s = k === i ? set : c.set; return k === i || c.id === tile.id ? { ...base, ...(s && { set: s }) } : c; });
 }
 /** 제시된 k번째 타일을 i번째 칸에 놓고 다음으로 넘어간다 */
@@ -77,9 +77,12 @@ function raised(run, c, by) {
   const g = Math.min(5, c.g + by); if (g === c.g) return c; if (g < 4) return { ...c, g };
   const l = jobsAt(g).filter((j) => JOBS[j].base === c.id); return { ...c, g, job: l[(run.seed + CLASSES.indexOf(c.id)) % l.length] };
 }
+/** 타일이 아니라 효과로 오른 별은 base = 원래 등급, plus = 오른 이유로 남겨 화면에서 구분한다 */
+const boost = (c, to, why) => (to.g === c.g ? c : { ...to, base: c.base ?? c.g, plus: [...(c.plus ?? []), `${why} +${to.g - c.g}`] });
+export const whyOf = (c) => (c.plus ? `원래 ${GRADES[c.base]} (${c.plus.join(', ')})` : '');
 /** 승급 세트와 외길까지 더한 칸의 모습 */
 export function liveOf(run, board, c) {
-  const one = count(run, 'oneway') && new Set(board.map((o) => o.id)).size <= 2 ? 1 : 0; return raised(run, c, one + (c.set === 'rise' ? tierOf('rise', chainOf(board, c), 0) : 0));
+  const one = count(run, 'oneway') && new Set(board.map((o) => o.id)).size <= 2 ? 1 : 0; const set = c.set === 'rise' ? tierOf('rise', chainOf(board, c), 0) : 0; return boost(boost(c, raised(run, c, one), '외길'), raised(run, c, one + set), '승급 세트');
 }
 export const liveBoard = (run) => run.board.map((c) => liveOf(run, run.board, c));
 /** 이 칸에 꽂히면 배율 세트로 몇 배가 나오나 */
@@ -142,7 +145,7 @@ function strike(run, dart) {
   const land = (i) => { const fire = phoenixOf(l, l[i]), n = dart.ring * timesOf(l, l[i]); let item; for (let k = 0; k < n; k++) item = join({ ...liveOf(run, l, l[i]), ...(fire && { phoenix: fire }) }); return { cell: i, item, n }; };
   const { item, n } = land(dart.cell), also = alsoOf(l, dart.cell).map(land); run.stuck.push(dart);
   const now = handsOf(run), made = now.filter(([id, k]) => !had.some((h) => h[0] === id && h[1] === k)), up = (h) => h.some(([id]) => id === 'house');
-  if (up(now)) for (const u of up(had) ? all.slice(from) : all) Object.assign(u, raised(run, u, 1));
+  if (up(now)) for (const u of up(had) ? all.slice(from) : all) Object.assign(u, boost(u, raised(run, u, 1), '풀하우스'));
   for (const [id, k] of made) for (let i = { four: 1, five: 2 }[id] ?? 0; i > 0; i--) join({ ...all.slice(from).find((u) => u.id === k), giant: true }); return { item, n, also, made };
 }
 /** 도박사의 손: 다 던진 뒤 라운드마다 한 번, 다트 하나를 뽑아 다시 던질 수 있다 */
@@ -198,12 +201,12 @@ export function lineup(total) {
   const step = Math.min(42, 150 / Math.max(1, cols.length - 1)); return cols.flatMap((l, c) => l.map((kind, i) => ({ kind, x: Math.round(rank(kind) === 2 ? Math.min(566, CAMP_X + c * step + 20) : CAMP_X + c * step + (i % 2) * 14), y: Math.round(FIELD.y0 + ((FIELD.y1 - FIELD.y0) * (i + 0.5)) / l.length) })));
 }
 /** 이 라운드의 적: { foes: [{ kind, x, y }], total: { 적: 수 }, mul, type } */
-export function encounter(run) {
+export function encounter(run) {                                                    // pace = 도전을 시작할 때의 난이도. 게임이 바뀌어도 하던 도전은 그대로다 (없으면 처음 기록하기 전의 값)
   const C = CHAPTERS[run.ch], type = typeOf(run), round = roundOf(run), r = rngFrom(run.seed + round * 977), pool = C.pool.filter(([, at]) => run.row >= at), total = {}, add = (k, c = 1) => { total[k] = (total[k] ?? 0) + c; };
   let pts = (C.budget[0] + C.budget[1] * run.row) * TUNE.many * { fight: 1, elite: 0.6, boss: 0.5 }[type];
   while (pts > 0.4) { const fit = pool.filter(([k]) => ENEMIES[k].cost <= pts + 0.7), [k] = fit.length ? fit[Math.floor(r() * fit.length)] : ['goblin']; add(k); pts -= ENEMIES[k].cost; }
   if (type === 'elite') add(C.elites[Math.floor(r() * C.elites.length)]); if (type === 'boss') { add(C.bosses[run.row < ROWS / 2 ? 0 : 1]); for (const [k, c] of Object.entries(C.guard)) add(k, c); }
-  return { foes: lineup(total), total, mul: enemyMul(round) * (TUNE[type] ?? 1), type };
+  return { foes: lineup(total), total, mul: enemyMul(round, run.pace ?? [1.15, 1.227]) * (TUNE[type] ?? 1), type };
 }
 /** 전투가 끝났다. 이기면 금화를 받고, 지면 목숨 하나를 잃고 같은 라운드에 다시 도전한다. 어느 쪽이든 타일을 하나 고른다 */
 export function settle(run, win, kills = 0, stolen = 0) {

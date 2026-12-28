@@ -63,7 +63,7 @@ export const HANDS = {
   pair: { name: '투페어', color: '#7cc860', hp: 1.2, gain: '모두 체력 +20%', desc: '두 직업에 다트 2발씩. 이번 라운드의 모든 아군 체력 +20%' },
   triple: { name: '트리플', color: '#f0b040', v: 1.5, gain: '공격력 +50%', desc: '같은 직업에 다트 3발. 이번 라운드 동안 그 직업의 공격력 +50%' },
   straight: { name: '스트레이트', color: '#58c8f0', ward: 0.6, as: 1.6, gain: '모두 보호막, 공격 속도 +60%', desc: '다섯 직업에 모두 한 발씩. 모든 아군이 최대 체력의 60%만큼 보호막을 얻고 공격 속도 +60%' },
-  house: { name: '풀하우스', color: '#c078f8', gain: '모든 유닛 별 +1', desc: '트리플에 다른 직업 2발. 이번 라운드의 모든 유닛 별 +1 (6성까지)' },
+  house: { name: '풀하우스', color: '#c078f8', gain: '이번 라운드만 모든 유닛 별 +1', desc: '트리플에 다른 직업 2발. 이번 라운드에만 모든 유닛 별 +1 (6성까지). 라운드가 끝나면 원래 등급으로 돌아간다' },
   four: { name: '포카드', color: '#ff5c70', hp: 5, atk: 3, gain: '거대 유닛 등장', desc: '같은 직업에 다트 4발. 체력 5배, 공격력 3배의 거대한 유닛이 하나 더 나온다' },
   five: { name: '파이브카드', color: '#fff0a0', gain: '거대 유닛 둘 더!', desc: '같은 직업에 다트 5발. 포카드의 거대한 유닛에 더해 둘이 더 나온다' },
 };
@@ -131,8 +131,8 @@ export const ROWS = 10;
 export const CYCLE = ['fight', 'fight', 'elite', 'fight', 'boss'];
 export const TOTAL = CHAPTERS.length * ROWS;
 /** 적 능력치 배율: round = 1..30. 체력과 공격력에 곱한다. base = 첫 라운드 배율, grow = 라운드마다 곱해지는 값, elite, boss = 정예전, 보스전 배율, many = 적의 수 */
-export const TUNE = { base: 1.15, grow: 1.227, elite: 0.6, boss: 0.45, many: 2.4 };
-export const enemyMul = (round) => TUNE.base * TUNE.grow ** (round - 1);
+export const TUNE = { base: 1.33, grow: 1.242, elite: 0.6, boss: 0.45, many: 2.4 };
+export const enemyMul = (round, [base, grow]) => base * grow ** (round - 1);
 
 /** 라운드의 종류 */
 export const NODES = {
@@ -155,7 +155,7 @@ export const TRAITS = {
 export const SOULS = { elite: 2, boss: 3 };
 
 export const RULES = {
-  hearts: 3, darts: 5, x2: 0.1, x3: 0.05, up: 0.2,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 같은 타일을 겹칠 때마다 오르는 능력치
+  hearts: 3, darts: 5, x2: 0.1, x3: 0.05, up: 0.2,       // x2, x3 = 두 배, 세 배 칸에 꽂힐 확률이자 그 칸이 판에서 차지하는 넓이, up = 낮은 등급의 같은 유닛 타일을 겹칠 때마다 오르는 능력치
   tiles: 3, setTile: 0.6, luckCap: 0.5, enrageAt: 60,                      // setTile = 타일에 세트가 붙을 확률, luckCap = 행운의 한계, enrageAt = 이 시각부터 적이 점점 세진다
   gold: { fight: 24, elite: 44, boss: 90, round: 1.6 },                     // 라운드를 이기면 받는 금화. round = 라운드 번호마다 더하는 값
   stock: 3, restock: 10, dear: 0.35,                                        // 상점에 놓이는 유물 수, 진열을 바꾸는 값 (바꿀 때마다 +10), 같은 유물을 가진 만큼 비싸지는 비율

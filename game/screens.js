@@ -27,16 +27,18 @@ export function drawRounds(run, x, y) {
   for (let i = 0; i < 10; i++) { const type = R.typeAt(from + i), T = NODES[type], a = x + i * 17, here = run.row === from + i, shop = type !== 'fight'; ctx.globalAlpha = run.row > from + i ? 0.4 : 1; if (here) rect(a - 2, y - 2, 20, 20, '#fff0b0'); panel(a, y, 16, 16, { fill: here ? '#8c4a2c' : '#2a2238', edge: T.color, alpha: 1 }); ui.icon(type, a + 1, y + 1); if (shop) rect(a + 12, y - 2, 5, 5, C.gold); ctx.globalAlpha = 1; if (ui.inside(a, y - 2, 17, 20)) ui.tip(`${run.ch * ROWS + from + i + 1}라운드: ${T.name}`, `${T.desc}${shop ? '\n마치면 상점이 열린다' : ''}`, a + 8, y + 62, T.color); }
 }
 
+const tipOf = (c, run) => `${R.descOf(c, run)}${c.plus ? `\n${R.whyOf(c)}` : ''}`;
+
 // ---- 함께 쓰는 조각 ----------------------------------------------------------------------------------------------------
 /** 타일 설명 칸. was = 지금 그 칸에 있는 타일 (있으면 달라지는 능력치를 보여준다), n = 이어진 세트 칸 수 */
 function info(run, c, x, y, w, was, n = c.set ? R.setCount(run.board, c.set) : 0) {
-  text(R.titleOf(c), x, y, { color: colorOf(c) }); const l = ui.wrap(R.descOf(c, run), w, 11).slice(0, c.set ? 2 : 3); l.forEach((s, i) => text(s, x, y + 16 + i * 12, { size: 11 }));
+  text(R.titleOf(c), x, y, { color: colorOf(c) }); if (c.plus) text(R.whyOf(c), x + w, y - (ui.wide(R.titleOf(c)) + ui.wide(R.whyOf(c), 11) > w - 6 ? 11 : 0), { size: 11, align: 'right', color: '#ffffff' }); const l = ui.wrap(R.descOf(c, run), w, 11).slice(0, c.set ? 2 : 3); l.forEach((s, i) => text(s, x, y + 16 + i * 12, { size: 11 }));
   if (c.set) { const T = SETS[c.set]; let a = x + text(`${T.name} 세트 ${n}칸`, x, y + 40, { size: 11, color: T.color }) + 8; T.tier.forEach((s, i) => { a += text(`${i ? 4 : 2}칸: ${s}`, a, y + 40, { size: 11, color: n >= (i ? 4 : 2) ? C.good : C.dim }) + 8; }); }
   ui.bars(R.statsOf(run, c), was ? R.statsOf(run, was) : null, x, y + 54, w);
 }
 function card(run, c, x, y, w, h, on) {
   const over = ui.inside(x, y, w, h), yy = y - (on ? 3 : 0); panel(x, yy, w, h, { fill: on ? '#4a3a68' : over ? '#3c3054' : C.panel2, edge: c.set ? SETS[c.set].color : colorOf(c), alpha: 1, glow: on }); text(c.set ? `${SETS[c.set].name}${w > 100 ? ' 세트' : ''}` : '유닛', x + 7, yy + 6, { size: 11, color: c.set ? SETS[c.set].color : C.blue }); text(GRADES[c.g], x + w - 7, yy + 6, { size: 11, align: 'right', color: colorOf(c) });
-  ui.well(x + 6, yy + 20, w - 12, 50, colorOf(c)); if (c.set) { rect(x + 7, yy + 21, w - 14, 48, tone(SETS[c.set].color, -0.72)); ui.emblem(c.set, x + 8, yy + 27, 2); } ui.thumb(c, x + (c.set ? 26 : 6), yy + 20, w - (c.set ? 32 : 12), 49); text(R.nameOf(c), x + w / 2, yy + 75, { align: 'center', color: colorOf(c), size: ui.wide(R.nameOf(c)) > w - 8 ? 11 : 12 }); pips(c.g, x + w / 2, yy + 90);   if (over) ui.point();
+  ui.well(x + 6, yy + 20, w - 12, 50, colorOf(c)); if (c.set) { rect(x + 7, yy + 21, w - 14, 48, tone(SETS[c.set].color, -0.72)); ui.emblem(c.set, x + 8, yy + 27, 2); } ui.thumb(c, x + (c.set ? 26 : 6), yy + 20, w - (c.set ? 32 : 12), 49); text(R.nameOf(c), x + w / 2, yy + 75, { align: 'center', color: colorOf(c), size: ui.wide(R.nameOf(c)) > w - 8 ? 11 : 12 }); pips(c, x + w / 2, yy + 90);   if (over) ui.point();
 }
 /** 고양이. talk = 말풍선 (도움말이 켜진 첫 라운드에만) */
 function cat(x, y, t, talk, w = 250) {
@@ -95,7 +97,7 @@ export function drawDarts(run, t) {
   if (!list.length) text('다트가 꽂힌 칸의 유닛이 여기에 모입니다', PX + PW / 2, y + 42, { size: 11, align: 'center', color: C.dim });
   list.forEach((c, i) => {
     const x = PX + 9 + Math.round((i % per) * step), a = y + 10 + Math.floor(i / per) * 42; ui.well(x, a, 28, 34, c.giant ? '#ff5c70' : colorOf(c)); if (D.hand && D.hand.t < SHOW) { ctx.globalAlpha = 0.5; rect(x + 1, a + 1, 26, 32, C.gold); ctx.globalAlpha = 1; } ui.thumb(c, x + 1, a + 1, 26, 32); if (c.giant) { rect(x + 1, a + 1, 26, 11, '#8c2030'); text('거대', x + 14, a + 1, { size: 11, align: 'center' }); }
-    if (ui.inside(x, a, i % per < per - 1 && i < list.length - 1 ? step : 28, 34)) { ui.point(true); ui.tip(R.titleOf(c), R.descOf(c, run), x + 14, a - 4, colorOf(c), [R.statsOf(run, c), null]); }
+    if (ui.inside(x, a, i % per < per - 1 && i < list.length - 1 ? step : 28, 34)) { ui.point(true); ui.tip(R.titleOf(c), tipOf(c, run), x + 14, a - 4, colorOf(c), [R.statsOf(run, c), null]); }
   });
   panel(PX, y + 102, PW, 136, { alpha: 0.92 }); if (at >= 0) info(run, l[at], PX + 12, y + 115, PW - 24, null, R.chainOf(l, l[at])); else foes(run, PX + 12, y + 115);
   // 남은 다트: 던질 때마다 하나씩 사라진다
@@ -118,9 +120,9 @@ export function drawPlace(run, t) {
   const it = drag.it, Z = it?.t === 'trap' ? R.LAND : R.ZONE, near = (o) => Math.abs(ptr.x - o.x) < (ui.touch ? 20 : 16) * (o.giant ? 1.6 : 1) && ptr.y > o.y - (o.t === 'trap' ? 14 : o.giant ? 92 : 46) && ptr.y < o.y + (o.t === 'trap' ? 12 : 6);
   if (it) { ctx.globalAlpha = 0.14; rect(Z.x0 - 8, Z.y0 - 6, Z.x1 - Z.x0 + 16, Z.y1 - Z.y0 + 12, C.good); ctx.globalAlpha = 0.7; ctx.strokeStyle = C.good; ctx.lineWidth = 2; ctx.strokeRect(Z.x0 - 8, Z.y0 - 6, Z.x1 - Z.x0 + 16, Z.y1 - Z.y0 + 12); ctx.globalAlpha = 1; }
   if (it) { R.place(run, it, ptr.x - drag.off[0], ptr.y - drag.off[1]); const r = it.t === 'trap' ? TRAPS[it.id].r : R.statsOf(run, it).range; ctx.globalAlpha = 0.6; ctx.strokeStyle = it.t === 'trap' ? '#e0a860' : C.gold; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(it.x, it.y, r, r / 1.3, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; if (ptr.up || !ptr.held) drag.it = null; }
-  else { const o = [...run.units, ...run.traps].sort((a, b) => b.y - a.y).find(near); if (o) { ui.point(true); ui.tip(R.titleOf(o), R.descOf(o, run), o.x, o.y - (o.t === 'trap' ? 16 : o.giant ? 96 : 50), colorOf(o), o.t === 'unit' ? [R.statsOf(run, o), null] : null); if (ptr.click) { drag.it = o; drag.off = [ptr.x - o.x, ptr.y - o.y]; } }
+  else { const o = [...run.units, ...run.traps].sort((a, b) => b.y - a.y).find(near); if (o) { ui.point(true); ui.tip(R.titleOf(o), tipOf(o, run), o.x, o.y - (o.t === 'trap' ? 16 : o.giant ? 96 : 50), colorOf(o), o.t === 'unit' ? [R.statsOf(run, o), null] : null); if (ptr.click) { drag.it = o; drag.off = [ptr.x - o.x, ptr.y - o.y]; } }
     else { const e = R.encounter(run).foes.find((u) => { const b = ENEMIES[u.kind].boss ? 26 : 14; return Math.abs(ptr.x - u.x) < b && ptr.y > u.y - b * 3 && ptr.y < u.y + 4; }); if (e) foeTip(e.kind, e.x, e.y - 50); } }
-  for (const o of run.units) pips(o.g, o.x, o.y + 2);
+  for (const o of run.units) pips(o, o.x, o.y + 2);
   panel(0, 312, 640, 48, { alpha: 0.9 }); cat(34, 356, t, save.guide && '유닛을 끌어서 자리를 바꿀 수 있어. 창병은 앞에, 궁수와 마법사는 뒤에! 준비되면 전투 시작이야.', 380); if (!save.guide) { text('유닛을 끌어서 옮길 수 있습니다', 90, 322, { size: 12 }); text('유물로 얻은 함정은 저절로 깔리고, 원하면 옮길 수도 있습니다', 90, 338, { size: 11, color: C.dim }); }
   return button('전투 시작', 500, 319, 128, 34, { fill: '#a04828', off: !!it }) ? 'start' : null;
 }
@@ -132,7 +134,7 @@ export const T = { at: 0, drag: false };
 export function drawTiles(run, t) {
   shade(0.6); const l = run.offer, y = up(), w = l.length > 3 ? 84 : 112, spot = (i) => [PX + i * (w + 3.4), y + 18, w, 100]; let out = null; if (ptr.click) l.forEach((_, i) => { if (ui.inside(...spot(i))) { T.at = i; T.drag = true; } });
   const tile = l[T.at], cells = R.liveBoard(run), at = cellUnder(run), glow = {}; cells.forEach((_, i) => { if (R.effectAt(run, tile, i) !== 'swap') glow[i] = C.good; }); if (at >= 0) glow[at] = '#fff4c0'; drawBoard(run, cells, t, glow); sets(run); hands(run, R.handOdds(at >= 0 ? R.laid(run, tile, at) : run.board), R.handOdds(run.board));
-  text(run.last.win ? `승리! 금화 +${run.last.gold + run.last.stolen}` : '패배... 목숨을 하나 잃었습니다', PX + 2, y, { color: run.last.win ? C.gold : C.bad }); const what = at >= 0 && R.effectAt(run, tile, at); text(what ? { up: `모든 ${R.infoOf(tile).name}의 능력치 +20%`, rise: `모든 ${R.infoOf(tile).name}의 등급이 오른다`, swap: `${R.infoOf(cells[at]).name} 칸이 ${R.infoOf(tile).name} 칸으로` }[what] : T.drag ? '칸 위에서 놓으면 바뀝니다' : '초록 칸에 겹치면 같은 종류가 모두 강해집니다', PX + PW - 2, y, { align: 'right', size: 11, color: !what ? C.dim : what === 'swap' ? '#f0b070' : C.good });
+  text(run.last.win ? `승리! 금화 +${run.last.gold + run.last.stolen}` : '패배... 목숨을 하나 잃었습니다', PX + 2, y, { color: run.last.win ? C.gold : C.bad }); const what = at >= 0 && R.effectAt(run, tile, at); text(what ? { up: `모든 ${R.infoOf(tile).name}의 능력치 +20%`, rise: `모든 ${R.infoOf(tile).name}${tile.g === run.board[at].g ? ' 승급' : ''}: ${GRADES[R.laid(run, tile, at)[at].g]}!`, swap: `${R.infoOf(cells[at]).name} 칸이 ${R.infoOf(tile).name} 칸으로` }[what] : T.drag ? '칸 위에서 놓으면 바뀝니다' : '같은 등급을 겹치면 한 단계 승급합니다', PX + PW - 2, y, { align: 'right', size: 11, color: !what ? C.dim : what === 'swap' ? '#f0b070' : C.good });
   l.forEach((c, i) => { ctx.globalAlpha = T.drag && i === T.at ? 0.4 : 1; card(run, c, ...spot(i), i === T.at); ctx.globalAlpha = 1; });
   const py = y + 124; panel(PX, py, PW, 118, { alpha: 0.95 });
   if (at >= 0) { const c = cells[at], next = R.laid(run, tile, at), now = R.liveOf(run, next, next[at]); info(run, now, PX + 12, py + 12, PW - 24, c, R.chainOf(next, next[at])); } else info(run, tile, PX + 12, py + 12, PW - 24);

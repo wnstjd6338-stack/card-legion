@@ -33,10 +33,10 @@ function divide({ two, from, to }) {
   }
 }
 let key = '';
-/** 판의 바탕. 같은 판이 같은 만큼 돌아 있으면 다시 칠하지 않는다. 바깥 테두리의 색은 칸의 등급이다 */
+/** 판의 바탕. 같은 판이 같은 만큼 돌아 있으면 다시 칠하지 않는다. 바깥 테두리의 색은 칸의 원래 등급이다 */
 function paint(cells, turn) {
-  const k = cells.map((c) => c.id + c.g + (c.set ?? '')).join() + turn + sizes; if (k === key) return; key = k; const off = 1 - (turn % 1), n = cells.length;
-  const T = cells.map((c, i) => { const b = tone(UNITS[c.id].color, i % 2 ? -0.22 : 0.12), z = { rim: GRADE_COLORS[c.g], lip: tone(GRADE_COLORS[c.g], -0.4), two: tone(X2, i % 2 ? -0.2 : 0.1), three: tone(X3, i % 2 ? -0.2 : 0.1), deep: c.set ? tone(SETS[c.set].color, -0.62) : tone(b, -0.18), body: b }; return NAMES.map((n) => abgr(z[n])); });
+  const k = cells.map((c) => c.id + (c.base ?? c.g) + (c.set ?? '')).join() + turn + sizes; if (k === key) return; key = k; const off = 1 - (turn % 1), n = cells.length;
+  const T = cells.map((c, i) => { const b = tone(UNITS[c.id].color, i % 2 ? -0.22 : 0.12), z = { rim: GRADE_COLORS[c.base ?? c.g], lip: tone(GRADE_COLORS[c.base ?? c.g], -0.4), two: tone(X2, i % 2 ? -0.2 : 0.1), three: tone(X3, i % 2 ? -0.2 : 0.1), deep: c.set ? tone(SETS[c.set].color, -0.62) : tone(b, -0.18), body: b }; return NAMES.map((n) => abgr(z[n])); });
   for (let i = 0; i < N * N; i++) { const z = ZONE[i]; if (z < 5) { px[i] = FLAT[z]; continue; } const at = (ANG[i] + off) * n + 0.5, w = Math.floor(at), e = at - w, line = EDGE[i] * n; px[i] = e < line || 1 - e < line ? (z < 7 ? INK : WIRE) : T[w % n][z - 5]; }
   dx.putImageData(img, 0, 0);
 }
@@ -49,8 +49,8 @@ function frame(cells, i, turn, r) {
   ctx.globalAlpha = on ? 1 : 0.5; for (const [w, col] of [[7, C.ink], [4, SETS[c.set].color]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(CX, CY, r, a, b + 0.005); if (!same(-1)) side(a, 1); if (!same(1)) side(b, -1); ctx.stroke(); }
   const [x, y] = mid(i, 0.34, turn); ui.emblem(c.set, Math.round(x) - 9, Math.round(y) - 9); ctx.globalAlpha = 1;
 }
-/** 별 대신 쓰는 등급 점 */
-export function pips(g, x, y) { for (let i = 0; i <= g; i++) { const a = Math.round(x - (g + 1) * 3 + i * 6); rect(a, y, 5, 4, C.ink); rect(a + 1, y + 1, 3, 2, GRADE_COLORS[g]); } }
+/** 별 대신 쓰는 등급 점. 효과로 오른 별은 흰 십자로 구분한다 */
+export function pips({ g, base = g }, x, y) { for (let i = 0; i <= g; i++) { const a = Math.round(x - (g + 1) * 3 + i * 6); if (i > base) { rect(a, y - 1, 5, 6, C.ink); rect(a, y + 1, 5, 2, '#ffffff'); rect(a + 1, y - 1, 3, 6, C.ink); rect(a + 2, y - 1, 1, 6, '#ffffff'); rect(a + 1, y + 1, 3, 2, '#ffffff'); } else { rect(a, y, 5, 4, C.ink); rect(a + 1, y + 1, 3, 2, GRADE_COLORS[base]); } } }
 /** 판 하나. glow = 밝힐 칸 { 번호: 색 }, darts = 꽂힌 다트, turn = 돌아간 바퀴 수. 그림은 돌아도 늘 똑바로 선다 */
 export function drawBoard(run, cells, t, glow = {}, darts = [], turn = 0) {
   slices = cells.length;
@@ -59,7 +59,7 @@ export function drawBoard(run, cells, t, glow = {}, darts = [], turn = 0) {
   for (const [i, col] of Object.entries(glow)) { wedge(Number(i), turn); ctx.fillStyle = col; ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 6); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
   cells.forEach((c, i) => {
     const [x, y] = mid(i, 0.72, turn).map(Math.round); portrait(ctx, c.job ?? c.id, c.g, x - 1, y + 15, 1, { size: 0.75 });
-    pips(c.g, x, y + 17); if (c.up) { const s = `+${c.up}`, w = ui.wide(s, 11); rect(x + 15 - w / 2, y - 20, w, 12, C.ink); text(s, x + 15, y - 19, { size: 11, align: 'center', color: C.good }); }
+    pips(c, x, y + 17); if (c.up) { const s = `+${c.up}`, w = ui.wide(s, 11); rect(x + 15 - w / 2, y - 20, w, 12, C.ink); text(s, x + 15, y - 19, { size: 11, align: 'center', color: C.good }); }
   });
   const base = chanceOf(run), y = ui.touch ? 61 : 59; [['x2', X2, CX - 68], ['x3', X3, CX + 4]].forEach(([n, col, x]) => { rect(x, y, 64, 15, C.ink); rect(x + 4, y + 4, 7, 7, col); text(`${n}  ${Math.round(base[n] * 100)}%`, x + 15, y + 2, { color: tone(col, 0.35) }); });
   const c = Math.cos(turn * TAU), s = Math.sin(turn * TAU), at = (d) => [CX + (d.x * c - d.y * s) * P, CY + (d.x * s + d.y * c) * P]; for (const d of darts) stick(...at(d));

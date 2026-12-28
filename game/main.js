@@ -8,7 +8,7 @@ import { CAMP, drawFire, drawLobby, drawTraits, drawSettings } from './lobby.js'
 import { createFx, createSound } from './fx.js';
 import * as R from './rules.js';
 import { createBattle } from './battle.js';
-import { CHAPTERS, TOTAL, SOULS, NODES, TRAPS, HANDS, UNITS, RELICS } from './data.js';
+import { GRADES, CHAPTERS, TOTAL, SOULS, NODES, TRAPS, HANDS, UNITS, RELICS } from './data.js';
 import { D, fly, reset } from './darts.js';
 import * as S from './screens.js';
 import * as bot from './bot.js';
@@ -44,7 +44,7 @@ function settle() {
 function cheer(title, color, lines) { D.hand = { title, color, lines, t: 0 }; ['boom', 'up1', 'up2', 'up3', 'win'].forEach((s, i) => setTimeout(() => sound.play(s), i * 90)); }
 function legendAct(o) { const r = G.run, id = r.legends[o]; if (!R.takeLegend(r, o === 'skip' ? null : o)) return; if (id) cheer(RELICS[id].name, '#ff6088', [RELICS[id].desc]); else sound.play('pick'); persist(); }
 function tileAct(o) {
-  const r = G.run; if (o === 'reroll') { if (R.reroll(r)) sound.play('leap'); return persist(); } if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], was = r.board[o[1]], what = R.putTile(r, ...o), kind = R.infoOf(tile).name; if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `모든 ${kind}의 능력치 +20%!` : what === 'rise' ? `모든 ${kind}의 등급이 올랐습니다!` : `${R.infoOf(was).name} 칸이 ${kind} 칸으로 바뀌었습니다`); }
+  const r = G.run; if (o === 'reroll') { if (R.reroll(r)) sound.play('leap'); return persist(); } if (o === 'skip') { R.skipTile(r); sound.play('pick'); } else { const tile = r.offer[o[0]], was = r.board[o[1]], what = R.putTile(r, ...o), kind = R.infoOf(tile).name; if (!what) return; sound.play(what === 'swap' ? 'pick' : 'heal'); say(what === 'up' ? `모든 ${kind}의 능력치 +20%!` : what === 'rise' ? `모든 ${kind} 승급: ${GRADES[r.board[o[1]].g]}!` : `${R.infoOf(was).name} 칸이 ${kind} 칸으로 바뀌었습니다`); }
   save.guide = false; if (r.phase === 'shop') { S.shelf.at = null; sound.play('bell'); } reset(); persist();
 }
 function shopAct(o) { const r = G.run; if (o === 'leave') { R.leaveShop(r); reset(); sound.play('pick'); } else if (o === 'restock') { if (R.restock(r)) sound.play('leap'); } else if (o === 'drop' || o === 'copy') { D.cut = { how: o, at: -1 }; sound.play('pick'); } else if (R.buy(r, o)) sound.play('heal'); persist(); }
