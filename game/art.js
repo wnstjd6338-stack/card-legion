@@ -44,7 +44,7 @@ const DRAWN = `
  */
 const HERO = {
   // 창병 (저장된 도전과 맞추려고 이름표는 예전 그대로 shield)
-  shield: (g) => ({ main: HEAD.shield + BODY, head: 10, legs: 2, split: 6, pal: pal({ a: '#26407c', A: '#3c64b0', T: TRIM[g][0], t: TRIM[g][1] }), act: 'lance', throws: true,
+  shield: (g) => ({ main: HEAD.shield + BODY, head: 10, legs: 2, split: 6, pal: pal({ a: '#26407c', A: '#3c64b0', T: TRIM[g][0], t: TRIM[g][1] }), act: 'lance',
     hat: [[`
 ..MMM
 MMMMm
@@ -678,7 +678,7 @@ const MOVE = {
   swing: [[-1, -1, -0.3], [-1, -6, -0.2], [-1, -9, -0.4], [1, -1, 1.1], [1, 1, 1.6], [0, 0, 0.6]],
   stab: [[-1, 0, 0], [-3, -2, -0.4], [-4, -2, 0.75], [4, -2, 0.78], [4, -2, 0.78], [1, 0, 0.3]],
   cast: [[0, -1, 0], [-1, -3, -0.15], [-1, -4, -0.2], [2, -2, 0.5], [2, -1, 0.5], [0, 0, 0.2]],
-  lance: [[-1, -1, 0.15], [-3, -4, 1.0], [-5, -5, 1.3], [5, -3, 1.5], [4, -2, 1.5], [0, 0, 0.2]],
+  lance: [[-1, -1, 0.3], [-3, -3, 1.2], [-6, -3, 1.57], [6, -3, 1.57], [5, -3, 1.57], [1, -1, 0.7]],
   bash: [[-1, 0, 0], [-2, -1, 0], [-2, -1, 0], [5, -2, 0], [4, -2, 0], [1, 0, 0]],
   gun: [[0, 0, 0], [0, -1, 0], [0, -1, 0], [-3, -2, -0.18], [-2, -1, -0.1], [0, 0, 0]],
   bow: [[1, -1, 0], [2, -1, 0], [2, -1, 0], [2, -1, 0], [2, -1, 0], [1, 0, 0]],
@@ -724,13 +724,11 @@ function build(kind, g, mode, n, rage) {
     lay(sheet, limb(arm, wx, wy, S.pal)); lay(sheet, o); lay(sheet, limb({ ...arm, from: [S.arm.from[0] - 3, S.arm.from[1] + dip] }, wx - 8, wy + 1, S.pal));
   } else {
     if (S.act === 'bash' && hit) lay(sheet, limb(arm, wx, wy, S.pal));
-    // 던진 무기는 잠깐 손을 떠난다
-    if (!over && !(S.throws && (f === 3 || f === 4))) lay(sheet, turned(W.list, W.grip, move[2], wx, wy, W.pal));
+    if (!over) lay(sheet, turned(W.list, W.grip, move[2], wx, wy, W.pal));
     if (own && S.act !== 'bash') lay(sheet, limb(arm, wx - (S.act === 'bow' ? 1 : 0), wy, S.pal));
   }
   // 궤적과 마법 빛
   if (f === 3 && S.reach) { const R = S.reach * k; for (let y = -R; y <= R + 2; y++) for (let x = 0; x <= R; x++) { const q = Math.hypot(x, y), a = Math.atan2(y, x), th = (a + 1.35) / 2.1; if (th > 0 && th < 1 && q <= R && q > R - 0.8 - th * 2.6 * k) sheet.set(key(S.arm.from[0] + Math.round(2 * k) + x, S.arm.from[1] + y), q > R - 1.2 ? 0xf4f0e0 : 0xd4dee8); } }
-  if (f === 3 && S.throws) for (let i = 0; i < 6; i++) sheet.set(key(wx + 6 + i, wy - 1), i < 4 ? 0xf4f0e0 : 0xd4dee8);
   if (S.act === 'cast' && f > 0 && f < 5) { const a = move[2], h = W.grip[1] - 2 * k, ox = wx + Math.round(Math.sin(a) * h), oy = wy - Math.round(Math.cos(a) * h), r = f === 3 ? 5 : f === 2 ? 4 : 3; for (let i = 3; i <= r; i++) for (const [x, y] of [[i, 0], [-i, 0], [0, i], [0, -i]]) sheet.set(key(ox + x, oy + y), num(S.glow[i === r ? 1 : 0])); if (f === 3) for (const [x, y] of [[3, 3], [-3, 3], [3, -3], [-3, -3]]) sheet.set(key(ox + x, oy + y), num(S.glow[1])); }
   if (S.act === 'gun' && f === 3) for (const [x, y, w, h, c] of [[0, -1, 5, 3, 0xfce48c], [1, 0, 6, 1, 0xf4f0e0], [0, -3, 2, 7, 0xf07858]]) for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) sheet.set(key(wx + 12 + x + a, wy - 3 + y + b), c);
   return shift(sheet, -S.mid, -S.rows);

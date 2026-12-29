@@ -36,13 +36,13 @@ const shade = (a) => { ctx.globalAlpha = a; rect(0, 0, W, H, C.ink); ctx.globalA
 export function drawLobby(o) {
   shade(0.2);
   text('카드 군단', 150, 40, { size: 15, bold: true, scale: 4, align: 'center', color: C.gold });
-  text('다트 한 발에 걸린 30라운드', 150, 112, { align: 'center' });
+  text('카드로 키우는 영웅, 30라운드의 원정', 150, 112, { align: 'center' });
   const list = [...(o.resume ? [['이어하기', 'fight', o.resume, true, `${o.stage}라운드`], ['처음부터 시작', 'restart', o.start]] : [['게임 시작', 'fight', o.start, true]]), ['특성', 'soul', () => o.open('traits'), false, `영혼석 ${save.souls}`], ['설정', 'gear', () => o.open('settings')]];
   let y = 136; const end = 136 + list.length * 39;
   for (const cx of [92, 208]) for (let q = 124; q < end; q += 6) { rect(cx - 2, q, 5, 7, C.ink); rect(cx - 1, q + 1, 3, 5, '#a07848'); rect(cx, q + 2, 1, 3, C.ink); rect(cx - 1, q + 1, 1, 3, '#e0b878'); }   // 명패를 매단 사슬
   for (const [label, id, run, main, sub] of list) { const h = main ? 40 : 30; if (ui.plaque(label, id, 50, y, 200, h, { main, sub })) run(); y += h + 9; }
   panel(0, 334, W, 26, { alpha: 0.85 });
-  text(save.best ? `최고 기록 ${save.best} / ${TOTAL} 라운드${save.clears ? ` · 마왕 격파 ${save.clears}회` : ''}` : '다트를 던져 유닛을 모으고, 다트판을 키워 마왕을 쓰러뜨리세요', 10, 342, { size: 11, color: C.dim });
+  text(save.best ? `최고 기록 ${save.best} / ${TOTAL} 라운드${save.clears ? ` · 마왕 격파 ${save.clears}회` : ''}` : '카드로 주인공을 키워 마왕을 쓰러뜨리세요', 10, 342, { size: 11, color: C.dim });
   if (!canSave) text('이 창에서는 기록이 저장되지 않습니다', W - 10, 342, { size: 11, color: C.bad, align: 'right' });
   for (const u of CAMP) if (ui.inside(u.x - 14, u.y - 44, 28, 46)) ui.tip(UNITS[u.kind].name, UNITS[u.kind].desc, u.x, u.y - 46);
 }
